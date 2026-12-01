@@ -1,33 +1,47 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import Icon from '../components/Icon';
-import { INITIAL_STUDENT_PROFILE } from '../data/coursesData';
+import {
+  INITIAL_STUDENT_PROFILE,
+  type StudentProfile,
+  type TabRoute,
+} from '../data/coursesData';
 
 /**
- * Academic student profile and session dossier view.
- * Displays formal academic metrics, Stitch Design System tokens, and account logout trigger.
- * All overview statistics and design tokens are interactive with click feedback.
- * Styled using Google Stitch Design System tokens (LangEase Organic Play).
- * 
+ * Academic student profile and session dossier screen in React Native TypeScript.
+ * Displays formal academic metrics, Stitch Design System tokens, and logout dispatcher.
+ *
  * @author AI Assistant Collaboration
  */
-export default function Profile({ user, onLogout, onNavigate }) {
-  const [activeMetricDetail, setActiveMetricDetail] = useState(null);
+interface ProfileScreenProps {
+  user?: StudentProfile;
+  onLogout?: () => void;
+  onNavigate?: (tab: TabRoute) => void;
+}
+
+export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
+  const [activeMetricDetail, setActiveMetricDetail] = useState<string | null>(null);
   const [isStitchExpanded, setIsStitchExpanded] = useState(false);
 
-  const profileRecord = {
+  const profileRecord: StudentProfile = {
     ...INITIAL_STUDENT_PROFILE,
     ...(user || {}),
   };
 
   return (
-    <ScrollView style={styles.profileContainer} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.profileContainer}
+      contentContainerStyle={styles.contentPad}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.profileCard}>
         <View style={styles.avatarCircle}>
           <Text style={styles.avatarInitials}>FD</Text>
         </View>
         <Text style={styles.studentNameText}>{profileRecord.name}</Text>
-        <Text style={styles.studentNIMText}>NIM: {profileRecord.studentId} • Kelas: {profileRecord.classGroup || "LA95"}</Text>
+        <Text style={styles.studentNIMText}>
+          NIM: {profileRecord.studentId} • Kelas: {profileRecord.classGroup || 'LA95'}
+        </Text>
         <View style={styles.emailPill}>
           <Icon name="mail" size={12} color="#1f654d" />
           <Text style={styles.studentEmailText}>{profileRecord.email}</Text>
@@ -36,9 +50,14 @@ export default function Profile({ user, onLogout, onNavigate }) {
 
       <View style={styles.statsOverviewGrid}>
         <TouchableOpacity
-          onPress={() => setActiveMetricDetail("IPK 3.85: Total 18 SKS A dan 4 SKS A- pada semester berjalan.")}
+          onPress={() =>
+            setActiveMetricDetail('IPK 3.85: Total 18 SKS A dan 4 SKS A- pada semester berjalan.')
+          }
           activeOpacity={0.8}
-          style={[styles.statMetricCard, activeMetricDetail?.includes("IPK") && styles.statMetricCardActive]}
+          style={[
+            styles.statMetricCard,
+            activeMetricDetail?.includes('IPK') && styles.statMetricCardActive,
+          ]}
         >
           <Text style={styles.statMetricVal}>3.85</Text>
           <Text style={styles.statMetricLbl}>IPK Kumulatif</Text>
@@ -46,9 +65,14 @@ export default function Profile({ user, onLogout, onNavigate }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => setActiveMetricDetail("SKS Lulus 72: Prasyarat kelulusan sarjana (146 SKS) terpenuhi 49.3%.")}
+          onPress={() =>
+            setActiveMetricDetail('SKS Lulus 72: Prasyarat kelulusan sarjana (146 SKS) terpenuhi 49.3%.')
+          }
           activeOpacity={0.8}
-          style={[styles.statMetricCard, activeMetricDetail?.includes("SKS") && styles.statMetricCardActive]}
+          style={[
+            styles.statMetricCard,
+            activeMetricDetail?.includes('SKS') && styles.statMetricCardActive,
+          ]}
         >
           <Text style={styles.statMetricVal}>72</Text>
           <Text style={styles.statMetricLbl}>SKS Lulus</Text>
@@ -56,9 +80,16 @@ export default function Profile({ user, onLogout, onNavigate }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => setActiveMetricDetail("Semester 4: Tahun Akademik 2026/2027 Ganjil, status mahasiswa aktif penuh.")}
+          onPress={() =>
+            setActiveMetricDetail(
+              'Semester 4: Tahun Akademik 2026/2027 Ganjil, status mahasiswa aktif penuh.'
+            )
+          }
           activeOpacity={0.8}
-          style={[styles.statMetricCard, activeMetricDetail?.includes("Semester") && styles.statMetricCardActive]}
+          style={[
+            styles.statMetricCard,
+            activeMetricDetail?.includes('Semester') && styles.statMetricCardActive,
+          ]}
         >
           <Text style={styles.statMetricVal}>Sem 4</Text>
           <Text style={styles.statMetricLbl}>Tahun 2026</Text>
@@ -77,10 +108,10 @@ export default function Profile({ user, onLogout, onNavigate }) {
 
       <View style={styles.dossierSection}>
         <Text style={styles.sectionHeaderTitle}>Informasi Akademik Resmi Mahasiswa</Text>
-        
+
         <View style={styles.dossierRow}>
           <Text style={styles.dossierLabel}>Program Studi</Text>
-          <Text style={styles.dossierValue}>Computer Science (Teknik Informatika)</Text>
+          <Text style={styles.dossierValue}>Computer Science</Text>
         </View>
 
         <View style={styles.dossierRow}>
@@ -106,7 +137,6 @@ export default function Profile({ user, onLogout, onNavigate }) {
         </View>
       </View>
 
-      {/* Google Stitch Design System Interactive Card */}
       <TouchableOpacity
         onPress={() => setIsStitchExpanded(!isStitchExpanded)}
         activeOpacity={0.88}
@@ -115,28 +145,32 @@ export default function Profile({ user, onLogout, onNavigate }) {
         <View style={styles.stitchHeaderRow}>
           <View style={styles.stitchBadge}>
             <Icon name="star" size={12} color="#f59e0b" />
-            <Text style={styles.stitchBadgeText}>GOOGLE STITCH MCP</Text>
+            <Text style={styles.stitchBadgeText}>GOOGLE STITCH DESIGN</Text>
           </View>
           <Text style={styles.stitchStatusText}>
-            {isStitchExpanded ? "Tutup Detail" : "Lihat Rincian Token"}
+            {isStitchExpanded ? 'Tutup Detail' : 'Lihat Rincian Token'}
           </Text>
         </View>
         <Text style={styles.stitchTitle}>LangEase Organic Play Design System</Text>
         <Text style={styles.stitchDesc}>
-          Antarmuka HappyLearn mengadopsi token desain Google Stitch: Forest Emerald (#1F654D), Golden Honey (#F59E0B), Sunlit Linen (#FAF7F2), serta micro-elevation 3D press sesuai izin resmi dosen pengampu.
+          Antarmuka HappyLearn mengadopsi token desain Google Stitch: Forest Emerald (#1F654D),
+          Golden Honey (#F59E0B), Sunlit Linen (#FAF7F2), dan micro-elevation taktil native.
         </Text>
 
-        {isStitchExpanded && (
+        {isStitchExpanded ? (
           <View style={styles.tokenSpecBox}>
             <Text style={styles.tokenSpecHeader}>Spesifikasi Token Desain Google Stitch:</Text>
-            <Text style={styles.tokenSpecItem}>• Primary: Forest Emerald #1F654D (Depth #164E3B)</Text>
-            <Text style={styles.tokenSpecItem}>• Secondary: Golden Honey #F59E0B (Depth #D97706)</Text>
+            <Text style={styles.tokenSpecItem}>
+              • Primary: Forest Emerald #1F654D (Depth #164E3B)
+            </Text>
+            <Text style={styles.tokenSpecItem}>
+              • Secondary: Golden Honey #F59E0B (Depth #D97706)
+            </Text>
             <Text style={styles.tokenSpecItem}>• Canvas: Sunlit Linen #FAF7F2 & Surface #FFFFFF</Text>
-            <Text style={styles.tokenSpecItem}>• Tipografi: Plus Jakarta Sans (Geometry Sans)</Text>
+            <Text style={styles.tokenSpecItem}>• Framework: React Native + TypeScript (.tsx)</Text>
             <Text style={styles.tokenSpecItem}>• Border Radius: 14px - 24px (Modern Rounded)</Text>
-            <Text style={styles.tokenSpecItem}>• Status: Dideklarasikan pada AI_DECLARATION_FORM.pdf</Text>
           </View>
-        )}
+        ) : null}
       </TouchableOpacity>
 
       <TouchableOpacity onPress={onLogout} activeOpacity={0.85} style={styles.logoutButton}>
@@ -151,6 +185,8 @@ const styles = StyleSheet.create({
   profileContainer: {
     flex: 1,
     backgroundColor: '#faf7f2',
+  },
+  contentPad: {
     padding: 16,
   },
   profileCard: {

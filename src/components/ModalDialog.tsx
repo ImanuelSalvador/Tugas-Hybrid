@@ -1,36 +1,31 @@
-import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView } from 'react-native';
 import Icon from './Icon';
 
 /**
- * Reusable accessible modal dialog component constructed with React Native Modal API.
- * Developed via Assistant Collaboration for LO2 assessment criteria.
- * Styled using Google Stitch Design System tokens (LangEase Organic Play).
+ * Reusable native modal dialog component built with React Native Modal API.
+ * Uses onRequestClose for Android hardware back button handling without DOM APIs.
  *
- * @param {Object} props
- * @param {boolean} props.isOpen - Controls modal visibility state.
- * @param {Function} props.onClose - Dismiss callback triggered by user actions.
- * @param {string} props.title - Modal title text.
- * @param {React.ReactNode} props.children - Modal content payload.
- * @param {React.ReactNode} [props.footer] - Optional bottom action bar.
  * @author AI Assistant Collaboration
  */
-export default function ModalDialog({ isOpen, onClose, title, children, footer }) {
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key === 'Escape' && isOpen && onClose) {
-        onClose();
-      }
-    }
-    if (typeof window !== 'undefined') {
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
-    }
-  }, [isOpen, onClose]);
+interface ModalDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}
 
+export default function ModalDialog({
+  isOpen,
+  onClose,
+  title,
+  children,
+  footer,
+}: ModalDialogProps) {
   return (
     <Modal
-      visible={Boolean(isOpen)}
+      visible={isOpen}
       transparent={true}
       animationType="fade"
       onRequestClose={onClose}
@@ -39,7 +34,7 @@ export default function ModalDialog({ isOpen, onClose, title, children, footer }
         <TouchableOpacity
           activeOpacity={1}
           onPress={onClose}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <View style={styles.dialogContainer}>
           <View style={styles.dialogHeader}>
@@ -57,11 +52,7 @@ export default function ModalDialog({ isOpen, onClose, title, children, footer }
             {children}
           </ScrollView>
 
-          {footer && (
-            <View style={styles.dialogFooter}>
-              {footer}
-            </View>
-          )}
+          {footer ? <View style={styles.dialogFooter}>{footer}</View> : null}
         </View>
       </View>
     </Modal>

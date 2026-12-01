@@ -1,21 +1,24 @@
 import { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import Icon from '../components/Icon';
-import { QUIZ_QUESTION_BANK } from '../data/coursesData';
+import { QUIZ_QUESTION_BANK, type QuizQuestion, type TabRoute } from '../data/coursesData';
 
 /**
  * Formative self-evaluation interactive quiz screen with 300s countdown timer.
- * Implements React Hooks useEffect interval, interactive option selection, question jumper, and automated score calculation.
- * Styled using Google Stitch Design System tokens (LangEase Organic Play).
- * 
+ * Built using React Native Core Components and strongly-typed TypeScript hooks.
+ *
  * @author AI Assistant Collaboration
  */
-export default function Quiz({ onNavigate }) {
+interface QuizScreenProps {
+  onNavigate?: (tab: TabRoute) => void;
+}
+
+export default function QuizScreen({ onNavigate }: QuizScreenProps) {
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
-  const [selectedAnswersMap, setSelectedAnswersMap] = useState({});
+  const [selectedAnswersMap, setSelectedAnswersMap] = useState<Record<number, number>>({});
   const [remainingTimerSeconds, setRemainingTimerSeconds] = useState(300);
   const [isQuizSubmitted, setIsQuizSubmitted] = useState(false);
-  const [expandedExplanationMap, setExpandedExplanationMap] = useState({});
+  const [expandedExplanationMap, setExpandedExplanationMap] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     if (isQuizSubmitted || remainingTimerSeconds <= 0) return;
@@ -32,7 +35,7 @@ export default function Quiz({ onNavigate }) {
     return () => clearInterval(intervalTimerId);
   }, [isQuizSubmitted, remainingTimerSeconds]);
 
-  function handleSelectOption(optionIndex) {
+  function handleSelectOption(optionIndex: number) {
     if (isQuizSubmitted) return;
     setSelectedAnswersMap((prev) => ({
       ...prev,
@@ -44,11 +47,9 @@ export default function Quiz({ onNavigate }) {
     let correctTotal = 0;
     QUIZ_QUESTION_BANK.forEach((q, idx) => {
       const userAnswer = selectedAnswersMap[idx];
-      const isCorrect = (
+      const isCorrect =
         userAnswer === q.correctIndex ||
-        userAnswer === q.correctAnswerKey ||
-        (typeof userAnswer === 'number' && String.fromCharCode(65 + userAnswer) === q.correctAnswerKey)
-      );
+        (userAnswer !== undefined && String.fromCharCode(65 + userAnswer) === q.correctAnswerKey);
       if (isCorrect) {
         correctTotal += 1;
       }
@@ -66,9 +67,9 @@ export default function Quiz({ onNavigate }) {
   }
 
   function handleAutoFillDemo() {
-    const demoAnswers = {};
+    const demoAnswers: Record<number, number> = {};
     QUIZ_QUESTION_BANK.forEach((q, idx) => {
-      demoAnswers[idx] = q.correctIndex !== undefined ? q.correctIndex : 0;
+      demoAnswers[idx] = q.correctIndex;
     });
     setSelectedAnswersMap(demoAnswers);
   }
@@ -77,14 +78,14 @@ export default function Quiz({ onNavigate }) {
     setSelectedAnswersMap({});
   }
 
-  function handleToggleExplanation(idx) {
+  function handleToggleExplanation(idx: number) {
     setExpandedExplanationMap((prev) => ({
       ...prev,
-      [idx]: !prev[idx]
+      [idx]: !prev[idx],
     }));
   }
 
-  const formatTimerDisplay = (totalSec) => {
+  const formatTimerDisplay = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
@@ -94,41 +95,26 @@ export default function Quiz({ onNavigate }) {
   const { correctTotal, percentage } = handleCalculateScore();
   const totalAnsweredCount = Object.keys(selectedAnswersMap).length;
 
-  const getOptionDisplayText = (opt, oIdx) => {
-    if (typeof opt === 'string') return opt;
-    if (opt && typeof opt === 'object') return opt.text || opt.label || '';
-    return `Pilihan ${String.fromCharCode(65 + oIdx)}`;
-  };
-
-  const getOptionKeyText = (opt, oIdx) => {
-    if (opt && typeof opt === 'object' && opt.key) return opt.key;
-    return String.fromCharCode(65 + oIdx);
-  };
-
-  const getFormattedAnswerLabel = (q, choiceIdx) => {
-    if (choiceIdx === undefined || choiceIdx === null) return "Belum Dijawab";
-    const index = typeof choiceIdx === 'number' ? choiceIdx : choiceIdx.charCodeAt(0) - 65;
-    const opt = q.options[index];
-    if (!opt) return "Belum Dijawab";
-    const key = getOptionKeyText(opt, index);
-    const text = getOptionDisplayText(opt, index);
-    return `${key}. ${text}`;
+  const getFormattedAnswerLabel = (q: QuizQuestion, choiceIdx: number | undefined) => {
+    if (choiceIdx === undefined || choiceIdx === null) return 'Belum Dijawab';
+    const opt = q.options[choiceIdx];
+    if (!opt) return 'Belum Dijawab';
+    return `${opt.key}. ${opt.text}`;
   };
 
   return (
-    <ScrollView style={styles.screenContainer} showsVerticalScrollIndicator={false}>
-      {/* Quiz Screen Header */}
+    <ScrollView
+      style={styles.screenContainer}
+      contentContainerStyle={styles.contentPad}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.headerBar}>
         <View style={{ flex: 1, marginRight: 8 }}>
           <Text style={styles.headerTitle}>Kuis Formatif Mandiri</Text>
           <Text style={styles.headerSubtitle}>COMP6923051 • Hybrid Application Development</Text>
         </View>
         <View style={[styles.timerBadge, remainingTimerSeconds < 60 && styles.timerBadgeWarning]}>
-          <Icon 
-            name="timer" 
-            size={16} 
-            color={remainingTimerSeconds < 60 ? "#ef4444" : "#1f654d"} 
-          />
+          <Icon name="timer" size={16} color={remainingTimerSeconds < 60 ? '#ef4444' : '#1f654d'} />
           <Text style={[styles.timerText, remainingTimerSeconds < 60 && styles.timerTextWarning]}>
             {formatTimerDisplay(remainingTimerSeconds)}
           </Text>
@@ -137,7 +123,6 @@ export default function Quiz({ onNavigate }) {
 
       {!isQuizSubmitted ? (
         <View>
-          {/* Question Fast Jumper Navigation Bar */}
           <View style={styles.jumperWrapper}>
             <View style={styles.jumperHeaderRow}>
               <Text style={styles.jumperTitle}>Navigasi Butir Pertanyaan:</Text>
@@ -155,28 +140,25 @@ export default function Quiz({ onNavigate }) {
                     style={[
                       styles.jumperPill,
                       isCurrent && styles.jumperPillActive,
-                      !isCurrent && isAnswered && styles.jumperPillAnswered
+                      !isCurrent && isAnswered && styles.jumperPillAnswered,
                     ]}
                   >
                     <Text
                       style={[
                         styles.jumperPillText,
                         isCurrent && styles.jumperPillTextActive,
-                        !isCurrent && isAnswered && styles.jumperPillTextAnswered
+                        !isCurrent && isAnswered && styles.jumperPillTextAnswered,
                       ]}
                     >
                       {qIdx + 1}
                     </Text>
-                    {isAnswered && !isCurrent && (
-                      <View style={styles.jumperCheckDot} />
-                    )}
+                    {isAnswered && !isCurrent ? <View style={styles.jumperCheckDot} /> : null}
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
-          {/* Question Progress Tracker */}
           <View style={styles.progressContainer}>
             <View style={styles.progressTextRow}>
               <Text style={styles.progressText}>
@@ -190,71 +172,72 @@ export default function Quiz({ onNavigate }) {
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${((activeQuestionIndex + 1) / QUIZ_QUESTION_BANK.length) * 100}%` }
+                  { width: `${((activeQuestionIndex + 1) / QUIZ_QUESTION_BANK.length) * 100}%` },
                 ]}
               />
             </View>
           </View>
 
-          {/* Question Card */}
           <View style={styles.questionCard}>
             <View style={styles.competencyTag}>
               <Icon name="star" size={11} color="#1f654d" />
               <Text style={styles.competencyTagText}>
-                {currentQuestionItem.lo || currentQuestionItem.topicTag || "Capaian Pembelajaran"}
+                {currentQuestionItem.lo || currentQuestionItem.topicTag}
               </Text>
             </View>
-            
-            <Text style={styles.questionPromptText}>
-              {currentQuestionItem.question || currentQuestionItem.questionText}
-            </Text>
+
+            <Text style={styles.questionPromptText}>{currentQuestionItem.question}</Text>
 
             <View style={styles.optionsWrapper}>
               {currentQuestionItem.options.map((opt, oIdx) => {
                 const isSelected = selectedAnswersMap[activeQuestionIndex] === oIdx;
-                const optKey = getOptionKeyText(opt, oIdx);
-                const optText = getOptionDisplayText(opt, oIdx);
-
                 return (
                   <TouchableOpacity
-                    key={oIdx}
+                    key={opt.key}
                     onPress={() => handleSelectOption(oIdx)}
                     activeOpacity={0.85}
-                    style={[
-                      styles.optionItem,
-                      isSelected && styles.optionItemSelected
-                    ]}
+                    style={[styles.optionItem, isSelected && styles.optionItemSelected]}
                   >
-                    <View style={[styles.optionKeyCircle, isSelected && styles.optionKeyCircleSelected]}>
-                      <Text style={[styles.optionKeyText, isSelected && styles.optionKeyTextSelected]}>
-                        {optKey}
+                    <View
+                      style={[styles.optionKeyCircle, isSelected && styles.optionKeyCircleSelected]}
+                    >
+                      <Text
+                        style={[styles.optionKeyText, isSelected && styles.optionKeyTextSelected]}
+                      >
+                        {opt.key}
                       </Text>
                     </View>
-                    <Text style={[styles.optionContentText, isSelected && styles.optionContentTextSelected]}>
-                      {optText}
+                    <Text
+                      style={[
+                        styles.optionContentText,
+                        isSelected && styles.optionContentTextSelected,
+                      ]}
+                    >
+                      {opt.text}
                     </Text>
-                    {isSelected && (
+                    {isSelected ? (
                       <View style={styles.optionCheckBadge}>
                         <Icon name="check" size={13} color="#ffffff" />
                       </View>
-                    )}
+                    ) : null}
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
-          {/* Fast Demo Tools */}
           <View style={styles.demoToolsRow}>
             <TouchableOpacity
               onPress={handleAutoFillDemo}
               activeOpacity={0.8}
               style={styles.autoFillDemoButton}
             >
-              <Text style={styles.autoFillDemoText}>Isi Cepat Seluruh Jawaban Demo (100% Benar)</Text>
+              <Text style={styles.autoFillDemoText}>
+                Isi Cepat Seluruh Jawaban Demo (100% Benar)
+              </Text>
             </TouchableOpacity>
 
-            {totalAnsweredCount > 0 && (
+            {totalAnsweredCount > 0 ? (
               <TouchableOpacity
                 onPress={handleResetAnswers}
                 activeOpacity={0.8}
@@ -263,10 +246,9 @@ export default function Quiz({ onNavigate }) {
                 <Icon name="refresh" size={13} color="#78716c" />
                 <Text style={styles.resetAnswersText}>Kosongkan</Text>
               </TouchableOpacity>
-            )}
+            ) : null}
           </View>
 
-          {/* Bottom Step Actions */}
           <View style={styles.actionButtonGroup}>
             <TouchableOpacity
               onPress={() => setActiveQuestionIndex((prev) => Math.max(0, prev - 1))}
@@ -280,7 +262,9 @@ export default function Quiz({ onNavigate }) {
 
             {activeQuestionIndex < QUIZ_QUESTION_BANK.length - 1 ? (
               <TouchableOpacity
-                onPress={() => setActiveQuestionIndex((prev) => Math.min(QUIZ_QUESTION_BANK.length - 1, prev + 1))}
+                onPress={() =>
+                  setActiveQuestionIndex((prev) => Math.min(QUIZ_QUESTION_BANK.length - 1, prev + 1))
+                }
                 activeOpacity={0.85}
                 style={styles.primaryActionButton}
               >
@@ -299,28 +283,27 @@ export default function Quiz({ onNavigate }) {
             )}
           </View>
 
-          {/* Shortcut Submit If Answers Available */}
-          {activeQuestionIndex < QUIZ_QUESTION_BANK.length - 1 && totalAnsweredCount >= 1 && (
+          {activeQuestionIndex < QUIZ_QUESTION_BANK.length - 1 && totalAnsweredCount >= 1 ? (
             <TouchableOpacity
               onPress={() => setIsQuizSubmitted(true)}
               activeOpacity={0.8}
               style={styles.quickSubmitShortcut}
             >
               <Text style={styles.quickSubmitShortcutText}>
-                Sudah selesai? Klik di sini untuk Kumpulkan Langsung ({totalAnsweredCount}/{QUIZ_QUESTION_BANK.length} terjawab)
+                Sudah selesai? Tap di sini untuk Kumpulkan Langsung ({totalAnsweredCount}/
+                {QUIZ_QUESTION_BANK.length} terjawab)
               </Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       ) : (
-        /* Result & Score Summary Screen */
         <View style={styles.resultSummaryCard}>
           <View style={styles.resultTrophyCircle}>
             <Icon name="star" size={32} color="#f59e0b" />
           </View>
-          
+
           <Text style={styles.resultHeadingText}>
-            {percentage >= 70 ? "Hasil Evaluasi: Sangat Memuaskan" : "Hasil Evaluasi: Remedial Mandiri"}
+            {percentage >= 70 ? 'Hasil Evaluasi: Sangat Memuaskan' : 'Hasil Evaluasi: Remedial Mandiri'}
           </Text>
           <Text style={styles.resultSubText}>
             Evaluasi pemahaman kompetensi Hybrid Application Development (React Native)
@@ -331,56 +314,78 @@ export default function Quiz({ onNavigate }) {
             <Text style={styles.scoreBreakdownText}>
               Jawaban Benar: {correctTotal} dari {QUIZ_QUESTION_BANK.length} Butir Soal
             </Text>
-            <View style={[styles.competencyStatusPill, percentage < 70 && styles.competencyStatusPillRemedial]}>
+            <View
+              style={[
+                styles.competencyStatusPill,
+                percentage < 70 && styles.competencyStatusPillRemedial,
+              ]}
+            >
               <Text style={styles.competencyStatusText}>
-                {percentage >= 70 ? "STATUS: KOMPETEN (LULUS UTS)" : "STATUS: PERLU REMEDIAL MANDIRI"}
+                {percentage >= 70 ? 'STATUS: KOMPETEN (LULUS UTS)' : 'STATUS: PERLU REMEDIAL MANDIRI'}
               </Text>
             </View>
           </View>
 
           <View style={styles.reviewHeaderRow}>
             <Text style={styles.reviewSectionTitle}>Audit Pembahasan Kunci Jawaban Resmi</Text>
-            <Text style={styles.reviewSectionSub}>Tap butir di bawah untuk membuka/menutup rasional detail:</Text>
+            <Text style={styles.reviewSectionSub}>
+              Tap butir di bawah untuk membuka/menutup rasional detail:
+            </Text>
           </View>
 
           {QUIZ_QUESTION_BANK.map((q, idx) => {
             const userAnswer = selectedAnswersMap[idx];
-            const isCorrect = (
+            const isCorrect =
               userAnswer === q.correctIndex ||
-              userAnswer === q.correctAnswerKey ||
-              (typeof userAnswer === 'number' && String.fromCharCode(65 + userAnswer) === q.correctAnswerKey)
-            );
+              (userAnswer !== undefined &&
+                String.fromCharCode(65 + userAnswer) === q.correctAnswerKey);
             const isExpanded = Boolean(expandedExplanationMap[idx]);
 
             return (
               <TouchableOpacity
-                key={q.id || idx}
+                key={q.id}
                 onPress={() => handleToggleExplanation(idx)}
                 activeOpacity={0.85}
                 style={[styles.auditRowItem, isExpanded && styles.auditRowItemExpanded]}
               >
                 <View style={styles.auditRowTop}>
                   <Text style={styles.auditQuestionTitle}>
-                    Butir {idx + 1}: {q.lo || q.topicTag || "Kompetensi"}
+                    Butir {idx + 1}: {q.lo || q.topicTag}
                   </Text>
-                  <View style={[styles.auditBadge, isCorrect ? styles.auditBadgeCorrect : styles.auditBadgeIncorrect]}>
-                    <Text style={[styles.auditBadgeTxt, isCorrect ? styles.auditBadgeTxtCorrect : styles.auditBadgeTxtIncorrect]}>
-                      {isCorrect ? "Status: Benar" : "Status: Perlu Evaluasi"}
+                  <View
+                    style={[
+                      styles.auditBadge,
+                      isCorrect ? styles.auditBadgeCorrect : styles.auditBadgeIncorrect,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.auditBadgeTxt,
+                        isCorrect ? styles.auditBadgeTxtCorrect : styles.auditBadgeTxtIncorrect,
+                      ]}
+                    >
+                      {isCorrect ? 'Status: Benar' : 'Status: Perlu Evaluasi'}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.auditPrompt}>{q.question || q.questionText}</Text>
-                
+                <Text style={styles.auditPrompt}>{q.question}</Text>
+
                 <View style={styles.auditAnswerChoiceBox}>
                   <Text style={styles.auditAnswerChoiceTxt}>
-                    Jawaban Anda: <Text style={{ fontWeight: 'bold' }}>{getFormattedAnswerLabel(q, userAnswer)}</Text>
-                  </Text>
-                  {!isCorrect && (
-                    <Text style={styles.auditAnswerKeyTxt}>
-                      Kunci Resmi: <Text style={{ fontWeight: 'bold' }}>{getFormattedAnswerLabel(q, q.correctIndex)}</Text>
+                    Jawaban Anda:{' '}
+                    <Text style={{ fontWeight: 'bold' }}>
+                      {getFormattedAnswerLabel(q, userAnswer)}
                     </Text>
-                  )}
+                  </Text>
+                  {!isCorrect ? (
+                    <Text style={styles.auditAnswerKeyTxt}>
+                      Kunci Resmi:{' '}
+                      <Text style={{ fontWeight: 'bold' }}>
+                        {getFormattedAnswerLabel(q, q.correctIndex)}
+                      </Text>
+                    </Text>
+                  ) : null}
                 </View>
 
                 {isExpanded ? (
@@ -391,7 +396,7 @@ export default function Quiz({ onNavigate }) {
                   </View>
                 ) : (
                   <Text style={styles.tapToExpandHint}>
-                    Klik untuk membuka penjelasan rasional mendalam
+                    Tap untuk membuka penjelasan rasional mendalam
                   </Text>
                 )}
               </TouchableOpacity>
@@ -403,7 +408,11 @@ export default function Quiz({ onNavigate }) {
               <Icon name="refresh" size={14} color="#78716c" />
               <Text style={styles.retakeButtonText}>Ulangi Pengerjaan Kuis</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => onNavigate && onNavigate("home")} activeOpacity={0.85} style={styles.backHomeButton}>
+            <TouchableOpacity
+              onPress={() => onNavigate && onNavigate('home')}
+              activeOpacity={0.85}
+              style={styles.backHomeButton}
+            >
               <Text style={styles.backHomeButtonText}>Kembali ke Beranda Utama</Text>
               <Icon name="arrowRight" size={14} color="#ffffff" />
             </TouchableOpacity>
@@ -418,6 +427,8 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     backgroundColor: '#faf7f2',
+  },
+  contentPad: {
     padding: 16,
   },
   headerBar: {

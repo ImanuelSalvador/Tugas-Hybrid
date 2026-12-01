@@ -1,57 +1,82 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import CourseCard from '../components/CourseCard';
 import ModalDialog from '../components/ModalDialog';
 import Icon from '../components/Icon';
-import { COURSES_DATABASE, CATEGORIES_CATALOG } from '../data/coursesData';
+import {
+  COURSES_DATABASE,
+  CATEGORIES_CATALOG,
+  type CourseItem,
+  type TabRoute,
+} from '../data/coursesData';
 
 /**
- * Course catalog and syllabus inspector screen.
- * Implements declarative search filter and detailed interactive RPS modal dialog.
- * Styled using Google Stitch Design System tokens (LangEase Organic Play).
- * 
+ * Course catalog and syllabus inspector screen written in TypeScript React Native.
+ * Implements declarative search filtering via useMemo and interactive RPS checklist inside ModalDialog.
+ *
  * @author AI Assistant Collaboration
  */
-export default function Courses({ onNavigate, courseAwal }) {
-  const [coursesCollection, setCoursesCollection] = useState(COURSES_DATABASE);
-  const [searchTermQuery, setSearchTermQuery] = useState("");
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("Semua");
-  const [activeCourseDetailRecord, setActiveCourseDetailRecord] = useState(courseAwal || null);
+interface CoursesScreenProps {
+  onNavigate?: (tab: TabRoute) => void;
+  courseAwal?: CourseItem | null;
+}
+
+export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenProps) {
+  const [coursesCollection, setCoursesCollection] = useState<CourseItem[]>(COURSES_DATABASE);
+  const [searchTermQuery, setSearchTermQuery] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('Semua');
+  const [activeCourseDetailRecord, setActiveCourseDetailRecord] = useState<CourseItem | null>(
+    courseAwal || null
+  );
   const [isDetailModalVisible, setIsDetailModalVisible] = useState(Boolean(courseAwal));
-  const [checkedWeeksMap, setCheckedWeeksMap] = useState({ 1: true, 2: true, 3: true, 4: true });
+  const [checkedWeeksMap, setCheckedWeeksMap] = useState<Record<number, boolean>>({
+    1: true,
+    2: true,
+    3: true,
+    4: true,
+  });
   const [downloadSuccessToast, setDownloadSuccessToast] = useState(false);
+
+  useEffect(() => {
+    if (courseAwal) {
+      setActiveCourseDetailRecord(courseAwal);
+      setIsDetailModalVisible(true);
+    }
+  }, [courseAwal]);
 
   const memoizedFilteredCourseList = useMemo(() => {
     return coursesCollection.filter((record) => {
       const q = searchTermQuery.toLowerCase();
-      const matchesSearch = (record.title || "").toLowerCase().includes(q) ||
-                            (record.judul || "").toLowerCase().includes(q) ||
-                            (record.dosen || "").toLowerCase().includes(q) ||
-                            (record.code || "").toLowerCase().includes(q) ||
-                            (record.kode || "").toLowerCase().includes(q);
-      const categoryValue = record.category || record.kategori || "";
-      const matchesCategory = selectedCategoryFilter === "Semua" || 
-                              categoryValue.toLowerCase() === selectedCategoryFilter.toLowerCase();
+      const matchesSearch =
+        (record.title || '').toLowerCase().includes(q) ||
+        (record.judul || '').toLowerCase().includes(q) ||
+        (record.dosen || '').toLowerCase().includes(q) ||
+        (record.code || '').toLowerCase().includes(q) ||
+        (record.kode || '').toLowerCase().includes(q);
+      const categoryValue = record.category || record.kategori || '';
+      const matchesCategory =
+        selectedCategoryFilter === 'Semua' ||
+        categoryValue.toLowerCase() === selectedCategoryFilter.toLowerCase();
       return matchesSearch && matchesCategory;
     });
   }, [coursesCollection, searchTermQuery, selectedCategoryFilter]);
 
-  function handleSelectCourseItem(courseRecord) {
+  function handleSelectCourseItem(courseRecord: CourseItem) {
     setActiveCourseDetailRecord(courseRecord);
     setIsDetailModalVisible(true);
     setDownloadSuccessToast(false);
   }
 
-  function handleToggleBookmark(targetId) {
+  function handleToggleBookmark(targetId: string) {
     setCoursesCollection((prev) =>
       prev.map((c) => (c.id === targetId ? { ...c, tersimpan: !c.tersimpan } : c))
     );
   }
 
-  function handleToggleWeekCheck(weekNum) {
+  function handleToggleWeekCheck(weekNum: number) {
     setCheckedWeeksMap((prev) => ({
       ...prev,
-      [weekNum]: !prev[weekNum]
+      [weekNum]: !prev[weekNum],
     }));
   }
 
@@ -61,10 +86,16 @@ export default function Courses({ onNavigate, courseAwal }) {
   }
 
   return (
-    <ScrollView style={styles.screenContainer} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.screenContainer}
+      contentContainerStyle={styles.contentPad}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.headerContainer}>
         <Text style={styles.screenTitle}>Katalog & Silabus Perkuliahan</Text>
-        <Text style={styles.screenSubtitle}>Rencana Pembelajaran Semester (RPS) Program Studi Teknik Informatika</Text>
+        <Text style={styles.screenSubtitle}>
+          Rencana Pembelajaran Semester (RPS) Program Studi Teknik Informatika
+        </Text>
       </View>
 
       <View style={styles.searchBar}>
@@ -77,28 +108,32 @@ export default function Courses({ onNavigate, courseAwal }) {
           style={styles.searchInputField}
         />
         {searchTermQuery ? (
-          <TouchableOpacity onPress={() => setSearchTermQuery("")} style={{ padding: 4 }}>
+          <TouchableOpacity onPress={() => setSearchTermQuery('')} style={{ padding: 4 }}>
             <Icon name="close" size={14} color="#78716c" />
           </TouchableOpacity>
         ) : null}
       </View>
 
       <View style={{ marginBottom: 16 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', gap: 8 }}>
-          {["Semua", "Pemrograman", "Desain", "Basis Data", "Jaringan"].map((cat) => (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ flexDirection: 'row', gap: 8 }}
+        >
+          {CATEGORIES_CATALOG.map((cat) => (
             <TouchableOpacity
               key={cat}
               onPress={() => setSelectedCategoryFilter(cat)}
               activeOpacity={0.8}
               style={[
                 styles.categoryChip,
-                selectedCategoryFilter === cat && styles.categoryChipActive
+                selectedCategoryFilter === cat && styles.categoryChipActive,
               ]}
             >
               <Text
                 style={[
                   styles.categoryChipText,
-                  selectedCategoryFilter === cat && styles.categoryChipTextActive
+                  selectedCategoryFilter === cat && styles.categoryChipTextActive,
                 ]}
               >
                 {cat}
@@ -119,11 +154,16 @@ export default function Courses({ onNavigate, courseAwal }) {
         ))}
       </View>
 
-      {/* Modal Dialog Component for Syllabus & RPS Inspection */}
       <ModalDialog
         isOpen={isDetailModalVisible}
         onClose={() => setIsDetailModalVisible(false)}
-        title={activeCourseDetailRecord ? `${activeCourseDetailRecord.code || activeCourseDetailRecord.kode} • ${activeCourseDetailRecord.title || activeCourseDetailRecord.judul}` : "Detail Silabus"}
+        title={
+          activeCourseDetailRecord
+            ? `${activeCourseDetailRecord.code || activeCourseDetailRecord.kode} • ${
+                activeCourseDetailRecord.title || activeCourseDetailRecord.judul
+              }`
+            : 'Detail Silabus'
+        }
         footer={
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TouchableOpacity
@@ -136,7 +176,7 @@ export default function Courses({ onNavigate, courseAwal }) {
             <TouchableOpacity
               onPress={() => {
                 setIsDetailModalVisible(false);
-                if (onNavigate) onNavigate("quiz");
+                if (onNavigate) onNavigate('quiz');
               }}
               activeOpacity={0.85}
               style={styles.modalConfirmButton}
@@ -147,13 +187,13 @@ export default function Courses({ onNavigate, courseAwal }) {
           </View>
         }
       >
-        {activeCourseDetailRecord && (
+        {activeCourseDetailRecord ? (
           <View>
             <View style={styles.detailMetaGrid}>
               <View style={styles.detailMetaBox}>
                 <Text style={styles.detailMetaLabel}>Bobot Perkuliahan</Text>
                 <Text style={styles.detailMetaValue}>
-                  {typeof activeCourseDetailRecord.sks === 'number' ? `${activeCourseDetailRecord.sks} SKS` : activeCourseDetailRecord.sks} Akademik
+                  {activeCourseDetailRecord.sks} SKS Akademik
                 </Text>
               </View>
               <View style={styles.detailMetaBox}>
@@ -174,14 +214,18 @@ export default function Courses({ onNavigate, courseAwal }) {
             >
               <Icon name="courses" size={16} color="#1f654d" />
               <Text style={styles.downloadSlideButtonText}>
-                {downloadSuccessToast ? "Dokumen RPS Berhasil Diunduh" : "Unduh Dokumen RPS Lengkap (PDF Demo)"}
+                {downloadSuccessToast
+                  ? 'Dokumen RPS Berhasil Diunduh'
+                  : 'Unduh Dokumen RPS Lengkap (PDF Demo)'}
               </Text>
             </TouchableOpacity>
 
             <Text style={styles.detailSectionHeader}>Rencana Pertemuan Mingguan (RPS)</Text>
-            <Text style={styles.detailSectionSub}>Klik butir pertemuan untuk menandai materi telah dipelajari:</Text>
+            <Text style={styles.detailSectionSub}>
+              Klik butir pertemuan untuk menandai materi telah dipelajari:
+            </Text>
 
-            {activeCourseDetailRecord.rps && activeCourseDetailRecord.rps.map((meeting) => {
+            {activeCourseDetailRecord.rps.map((meeting) => {
               const isChecked = Boolean(checkedWeeksMap[meeting.minggu]);
               return (
                 <TouchableOpacity
@@ -205,14 +249,14 @@ export default function Courses({ onNavigate, courseAwal }) {
                     {isChecked ? (
                       <Icon name="check" size={12} color="#ffffff" />
                     ) : (
-                      <Text style={{ fontSize: 9, color: '#a8a29e' }}>—</Text>
+                      <Text style={{ fontSize: 9, color: '#a8a29e' }}>-</Text>
                     )}
                   </View>
                 </TouchableOpacity>
               );
             })}
           </View>
-        )}
+        ) : null}
       </ModalDialog>
     </ScrollView>
   );
@@ -222,6 +266,8 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     backgroundColor: '#faf7f2',
+  },
+  contentPad: {
     padding: 16,
   },
   headerContainer: {

@@ -1,9 +1,20 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from './Icon';
+import type { CourseItem } from '../data/coursesData';
 
-export default function CourseCard({ c, onPilih, onSimpan }) {
-  const inisial = (c.dosen || "Dosen").split(" ").map(w => w[0]).slice(0, 2).join("");
-  const sksLabel = typeof c.sks === 'number' ? `${c.sks} SKS` : c.sks;
+interface CourseCardProps {
+  c: CourseItem;
+  onPilih?: (course: CourseItem) => void;
+  onSimpan?: (id: string) => void;
+}
+
+export default function CourseCard({ c, onPilih, onSimpan }: CourseCardProps) {
+  const inisial = (c.dosen || 'Dosen')
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('');
+  const sksLabel = `${c.sks} SKS`;
 
   return (
     <TouchableOpacity
@@ -13,7 +24,7 @@ export default function CourseCard({ c, onPilih, onSimpan }) {
     >
       <View style={s.topRow}>
         <View style={s.badgeKat}>
-          <Text style={s.badgeTxt}>{c.kategori || c.category || "Kuliah"}</Text>
+          <Text style={s.badgeTxt}>{c.kategori || c.category || 'Kuliah'}</Text>
         </View>
         <View style={s.badgeSks}>
           <Icon name="star" size={12} color="#f59e0b" />
@@ -22,7 +33,7 @@ export default function CourseCard({ c, onPilih, onSimpan }) {
       </View>
 
       <Text style={s.judul}>{c.judul || c.title}</Text>
-      
+
       <View style={s.dosenRow}>
         <View style={s.dosenAvatar}>
           <Text style={s.dosenAvatarTxt}>{inisial}</Text>
@@ -33,33 +44,26 @@ export default function CourseCard({ c, onPilih, onSimpan }) {
       <View style={s.progressSection}>
         <View style={s.progressRow}>
           <Text style={s.progressLbl}>Progres Perkuliahan</Text>
-          <Text style={s.progressVal}>8/16 Pertemuan (50%)</Text>
+          <Text style={s.progressVal}>{c.progresPercent}% Selesai</Text>
         </View>
         <View style={s.progressBarTrack}>
-          <View style={s.progressBarFill} />
+          <View style={[s.progressBarFill, { width: `${c.progresPercent}%` }]} />
         </View>
       </View>
 
       <View style={s.botRow}>
         <View style={s.kodeChip}>
-          <Text style={s.kodeTxt}>{c.kode || c.code || "COMP6923051"}</Text>
+          <Text style={s.kodeTxt}>{c.kode || c.code || 'COMP6923051'}</Text>
         </View>
 
         <TouchableOpacity
-          onPress={(e) => {
-            if (e && e.stopPropagation) e.stopPropagation();
-            if (onSimpan) onSimpan(c.id);
-          }}
+          onPress={() => onSimpan && onSimpan(c.id)}
           activeOpacity={0.8}
           style={[s.btnSimpan, c.tersimpan && s.btnSimpanAktif]}
         >
-          <Icon
-            name="bookmark"
-            size={14}
-            color={c.tersimpan ? "#ffffff" : "#78716c"}
-          />
+          <Icon name="bookmark" size={14} color={c.tersimpan ? '#ffffff' : '#78716c'} />
           <Text style={[s.btnSimpanTxt, c.tersimpan && s.btnSimpanTxtAktif]}>
-            {c.tersimpan ? "Tersimpan" : "Simpan"}
+            {c.tersimpan ? 'Tersimpan' : 'Simpan'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -177,7 +181,6 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   progressBarFill: {
-    width: '50%',
     height: '100%',
     backgroundColor: '#1f654d',
     borderRadius: 5,

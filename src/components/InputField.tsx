@@ -1,17 +1,37 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
 
-export default function InputField({ label, val, onChangeText, placeholder, secureTextEntry = false, iconName, err, rightBtn }) {
+interface InputFieldProps {
+  label?: string;
+  val: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  secureTextEntry?: boolean;
+  iconName?: IconName;
+  err?: string;
+  rightBtn?: ReactNode;
+}
+
+export default function InputField({
+  label,
+  val,
+  onChangeText,
+  placeholder,
+  secureTextEntry = false,
+  iconName,
+  err,
+  rightBtn,
+}: InputFieldProps) {
   const [fokus, setFokus] = useState(false);
 
   return (
     <View style={s.wrap}>
       {label ? <Text style={s.lbl}>{label}</Text> : null}
-      <View style={[s.box, fokus && s.boxFokus, err && s.boxErr]}>
+      <View style={[s.box, fokus && s.boxFokus, err ? s.boxErr : null]}>
         {iconName ? (
           <View style={s.icWrap}>
-            <Icon name={iconName} size={18} color={fokus ? "#1f654d" : "#78716c"} />
+            <Icon name={iconName} size={18} color={fokus ? '#1f654d' : '#78716c'} />
           </View>
         ) : null}
         <TextInput
@@ -22,6 +42,7 @@ export default function InputField({ label, val, onChangeText, placeholder, secu
           secureTextEntry={secureTextEntry}
           onFocus={() => setFokus(true)}
           onBlur={() => setFokus(false)}
+          autoCapitalize="none"
           style={s.inp}
         />
         {rightBtn ? rightBtn : null}
@@ -80,7 +101,6 @@ const s = StyleSheet.create({
     fontSize: 13,
     color: '#1c1917',
     fontWeight: '500',
-    outlineStyle: 'none',
   },
   errTxt: {
     fontSize: 11,

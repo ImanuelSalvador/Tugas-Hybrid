@@ -1,8 +1,12 @@
 import { View, Text, StyleSheet } from 'react-native';
 import Icon from './Icon';
 
-export default function Logo({ size = "md" }) {
-  const isSm = size === "sm";
+interface LogoProps {
+  size?: 'sm' | 'md';
+}
+
+export default function Logo({ size = 'md' }: LogoProps) {
+  const isSm = size === 'sm';
   return (
     <View style={s.row}>
       <View style={[s.iconBox, isSm && s.iconBoxSm]}>

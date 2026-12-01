@@ -2,41 +2,58 @@ import { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import CourseCard from '../components/CourseCard';
 import Icon from '../components/Icon';
-import { COURSES_DATABASE } from '../data/coursesData';
+import {
+  COURSES_DATABASE,
+  CATEGORIES_CATALOG,
+  type CourseItem,
+  type StudentProfile,
+  type TabRoute,
+} from '../data/coursesData';
 
-export default function Home({ user, onNavigate, onPilihMatkul }) {
-  const [courses, setCourses] = useState(COURSES_DATABASE);
-  const [q, setQ] = useState("");
-  const [kat, setKat] = useState("Semua");
+interface HomeScreenProps {
+  user: StudentProfile;
+  onNavigate?: (tab: TabRoute) => void;
+  onPilihMatkul?: (course: CourseItem) => void;
+}
+
+export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScreenProps) {
+  const [courses, setCourses] = useState<CourseItem[]>(COURSES_DATABASE);
+  const [q, setQ] = useState('');
+  const [kat, setKat] = useState('Semua');
   const [notif, setNotif] = useState(false);
-  const [pesan, setPesan] = useState("");
+  const [pesan, setPesan] = useState('');
 
-  function toggleSimpan(id) {
-    setCourses(courses.map(c => c.id === id ? { ...c, tersimpan: !c.tersimpan } : c));
+  function toggleSimpan(id: string) {
+    setCourses(courses.map((c) => (c.id === id ? { ...c, tersimpan: !c.tersimpan } : c)));
   }
 
-  function handlePilih(item) {
+  function handlePilih(item: CourseItem) {
     if (onPilihMatkul) onPilihMatkul(item);
-    if (onNavigate) onNavigate("courses");
+    if (onNavigate) onNavigate('courses');
   }
 
-  const listFiltered = courses.filter(item => {
+  const listFiltered = courses.filter((item) => {
     const qLower = q.toLowerCase();
-    const qCocok = (item.title || item.judul || "").toLowerCase().includes(qLower) || 
-                   (item.dosen || "").toLowerCase().includes(qLower) ||
-                   (item.code || item.kode || "").toLowerCase().includes(qLower);
-    const katVal = item.category || item.kategori || "";
-    const kCocok = kat === "Semua" || katVal.toLowerCase() === kat.toLowerCase();
+    const qCocok =
+      (item.title || item.judul || '').toLowerCase().includes(qLower) ||
+      (item.dosen || '').toLowerCase().includes(qLower) ||
+      (item.code || item.kode || '').toLowerCase().includes(qLower);
+    const katVal = item.category || item.kategori || '';
+    const kCocok = kat === 'Semua' || katVal.toLowerCase() === kat.toLowerCase();
     return qCocok && kCocok;
   });
 
   const matkulUtama = courses[0];
 
   return (
-    <ScrollView style={s.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={s.container}
+      contentContainerStyle={s.contentPad}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={s.appBar}>
         <TouchableOpacity
-          onPress={() => onNavigate && onNavigate("profile")}
+          onPress={() => onNavigate && onNavigate('profile')}
           activeOpacity={0.8}
           style={s.userRow}
         >
@@ -47,14 +64,14 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
             <View style={s.onlineDot} />
           </View>
           <View>
-            <Text style={s.salamTxt}>Halo, {user?.name?.split(",")[0] || "Fernando"}</Text>
-            <Text style={s.nimTxt}>NIM: {user?.studentId || "2802458592"} • Kelas LA95</Text>
+            <Text style={s.salamTxt}>Halo, {user?.name?.split(',')[0] || 'Fernando'}</Text>
+            <Text style={s.nimTxt}>NIM: {user?.studentId || '2802458592'} • Kelas LA95</Text>
           </View>
         </TouchableOpacity>
 
         <View style={s.topActionsRow}>
           <TouchableOpacity
-            onPress={() => onNavigate && onNavigate("quiz")}
+            onPress={() => onNavigate && onNavigate('quiz')}
             activeOpacity={0.8}
             style={s.quizTopBtn}
           >
@@ -67,7 +84,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
             style={[s.bellBtn, notif && s.bellBtnActive]}
             activeOpacity={0.75}
           >
-            <Icon name="bell" size={18} color={notif ? "#1f654d" : "#1c1917"} />
+            <Icon name="bell" size={18} color={notif ? '#1f654d' : '#1c1917'} />
             {!notif && <View style={s.bellDot} />}
           </TouchableOpacity>
         </View>
@@ -93,7 +110,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
       {pesan ? (
         <View style={s.toastAlert}>
           <Text style={s.toastTxt}>{pesan}</Text>
-          <TouchableOpacity onPress={() => setPesan("")}>
+          <TouchableOpacity onPress={() => setPesan('')}>
             <Icon name="close" size={12} color="#1f654d" />
           </TouchableOpacity>
         </View>
@@ -109,7 +126,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
           style={s.searchInput}
         />
         {q ? (
-          <TouchableOpacity onPress={() => setQ("")} style={s.clearBtn}>
+          <TouchableOpacity onPress={() => setQ('')} style={s.clearBtn}>
             <Icon name="close" size={14} color="#78716c" />
           </TouchableOpacity>
         ) : null}
@@ -117,7 +134,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
 
       <View style={s.statGrid}>
         <TouchableOpacity
-          onPress={() => onNavigate && onNavigate("courses")}
+          onPress={() => onNavigate && onNavigate('courses')}
           activeOpacity={0.8}
           style={s.statCard}
         >
@@ -129,7 +146,9 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => setPesan("1 Mata Kuliah Prasyarat telah diselesaikan dengan predikat A (Bobot 4 SKS).")}
+          onPress={() =>
+            setPesan('1 Mata Kuliah Prasyarat telah diselesaikan dengan predikat A (Bobot 4 SKS).')
+          }
           activeOpacity={0.8}
           style={s.statCard}
         >
@@ -141,7 +160,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => onNavigate && onNavigate("profile")}
+          onPress={() => onNavigate && onNavigate('profile')}
           activeOpacity={0.8}
           style={s.statCard}
         >
@@ -163,9 +182,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
             <Icon name="star" size={12} color="#f59e0b" />
             <Text style={s.featuredBadgeTxt}>MATKUL UTS UTAMA</Text>
           </View>
-          <Text style={s.featuredSks}>
-            {typeof matkulUtama.sks === 'number' ? `${matkulUtama.sks} SKS` : matkulUtama.sks}
-          </Text>
+          <Text style={s.featuredSks}>{matkulUtama.sks} SKS</Text>
         </View>
 
         <Text style={s.featuredTitle}>{matkulUtama.title || matkulUtama.judul}</Text>
@@ -186,7 +203,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
             <Icon name="cap" size={14} color="#e8f3ee" />
             <Text style={s.featuredDosen}>{matkulUtama.dosen}</Text>
           </View>
-          
+
           <View style={s.featuredBtn}>
             <Text style={s.featuredBtnTxt}>Buka Silabus RPS</Text>
             <Icon name="arrowRight" size={14} color="#ffffff" />
@@ -196,7 +213,7 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
 
       <View style={s.katSection}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.katList}>
-          {["Semua", "Pemrograman", "Desain", "Basis Data", "Jaringan"].map(k => (
+          {CATEGORIES_CATALOG.map((k) => (
             <TouchableOpacity
               key={k}
               onPress={() => setKat(k)}
@@ -220,18 +237,13 @@ export default function Home({ user, onNavigate, onPilihMatkul }) {
       </View>
 
       <View style={s.courseListWrap}>
-        {listFiltered.map(c => (
-          <CourseCard
-            key={c.id}
-            c={c}
-            onPilih={handlePilih}
-            onSimpan={toggleSimpan}
-          />
+        {listFiltered.map((c) => (
+          <CourseCard key={c.id} c={c} onPilih={handlePilih} onSimpan={toggleSimpan} />
         ))}
       </View>
 
       <TouchableOpacity
-        onPress={() => onNavigate && onNavigate("quiz")}
+        onPress={() => onNavigate && onNavigate('quiz')}
         activeOpacity={0.88}
         style={s.bannerQuiz}
       >
@@ -255,6 +267,8 @@ const s = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#faf7f2',
+  },
+  contentPad: {
     padding: 16,
   },
   appBar: {
