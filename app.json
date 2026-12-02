@@ -2,6 +2,7 @@
   "expo": {
     "name": "HappyLearn",
     "slug": "happylearn",
+    "scheme": "happylearn",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,9 +13,12 @@
       "backgroundColor": "#faf7f2"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.binus.happylearn"
     },
     "android": {
+      "package": "com.binus.happylearn",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#1f654d",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,6 +26,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
-    }
+    },
+    "plugins": [
+      "expo-web-browser"
+    ]
   }
 }

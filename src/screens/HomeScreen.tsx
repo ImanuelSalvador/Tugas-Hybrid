@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import CourseCard from '../components/CourseCard';
 import Icon from '../components/Icon';
@@ -9,6 +9,10 @@ import {
   type StudentProfile,
   type TabRoute,
 } from '../data/coursesData';
+import {
+  fetchUserBookmarkIds,
+  setCourseBookmarkInFirestore,
+} from '../services/firestoreService';
 
 interface HomeScreenProps {
   user: StudentProfile;
@@ -23,8 +27,31 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
   const [notif, setNotif] = useState(false);
   const [pesan, setPesan] = useState('');
 
-  function toggleSimpan(id: string) {
-    setCourses(courses.map((c) => (c.id === id ? { ...c, tersimpan: !c.tersimpan } : c)));
+  useEffect(() => {
+    if (!user.uid || !user.emailVerified) return;
+    fetchUserBookmarkIds(user.uid)
+      .then((savedIds) => {
+        if (savedIds.size === 0) return;
+        setCourses((prev) =>
+          prev.map((c) => ({ ...c, tersimpan: savedIds.has(c.id) }))
+        );
+      })
+      .catch(() => undefined);
+  }, [user.uid, user.emailVerified]);
+
+  async function toggleSimpan(id: string) {
+    const target = courses.find((c) => c.id === id);
+    if (!target) return;
+    const nextSaved = !target.tersimpan;
+    setCourses(courses.map((c) => (c.id === id ? { ...c, tersimpan: nextSaved } : c)));
+
+    if (user.uid && user.emailVerified) {
+      setCourseBookmarkInFirestore(
+        user.uid,
+        { id: target.id, title: target.title, code: target.code, category: target.category },
+        nextSaved
+      ).catch(() => undefined);
+    }
   }
 
   function handlePilih(item: CourseItem) {
@@ -44,6 +71,13 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
   });
 
   const matkulUtama = courses[0];
+  const initials = (user.name || 'FD')
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 
   return (
     <ScrollView
@@ -59,13 +93,15 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
         >
           <View style={s.avatarWrap}>
             <View style={s.avatarBox}>
-              <Text style={s.avatarTxt}>FD</Text>
+              <Text style={s.avatarTxt}>{initials}</Text>
             </View>
             <View style={s.onlineDot} />
           </View>
           <View>
-            <Text style={s.salamTxt}>Halo, {user?.name?.split(',')[0] || 'Fernando'}</Text>
-            <Text style={s.nimTxt}>NIM: {user?.studentId || '2802458592'} • Kelas LA95</Text>
+            <Text style={s.salamTxt}>Halo, {user?.name?.split(',')[0] || 'Mahasiswa'}</Text>
+            <Text style={s.nimTxt}>
+              {user.emailVerified ? 'Verified' : 'Unverified'} • NIM: {user?.studentId || '2802458592'}
+            </Text>
           </View>
         </TouchableOpacity>
 
@@ -94,15 +130,15 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
         <View style={s.notifCard}>
           <View style={s.notifHeader}>
             <View style={s.notifBadge}>
-              <Text style={s.notifBadgeTxt}>NOTIFIKASI AKADEMIK</Text>
+              <Text style={s.notifBadgeTxt}>FIREBASE CLOUD SYNC</Text>
             </View>
             <TouchableOpacity onPress={() => setNotif(false)} style={s.notifClose}>
               <Icon name="close" size={14} color="#78716c" />
             </TouchableOpacity>
           </View>
-          <Text style={s.notifTitle}>Jadwal Ujian Tengah Semester (UTS) Aktif</Text>
+          <Text style={s.notifTitle}>Autentikasi & Firestore Aktif ({user.provider || 'password'})</Text>
           <Text style={s.notifSub}>
-            Mata kuliah Hybrid App Dev COMP6923051 sedang berlangsung. Silabus RPS dan 5 butir kuis interaktif siap diuji.
+            Bookmark kursus, progres silabus RPS, dan skor kuis disimpan ke Cloud Firestore apps-hybrid.
           </Text>
         </View>
       ) : null}
@@ -180,7 +216,7 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
         <View style={s.featuredHeaderRow}>
           <View style={s.featuredBadge}>
             <Icon name="star" size={12} color="#f59e0b" />
-            <Text style={s.featuredBadgeTxt}>MATKUL UTS UTAMA</Text>
+            <Text style={s.featuredBadgeTxt}>MATKUL UTAMA</Text>
           </View>
           <Text style={s.featuredSks}>{matkulUtama.sks} SKS</Text>
         </View>
@@ -252,7 +288,7 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.bannerQuizTitle}>Uji Pemahaman Kuis</Text>
-          <Text style={s.bannerQuizSub}>5 Soal Formatif • Batas Waktu 300 Detik</Text>
+          <Text style={s.bannerQuizSub}>5 Soal Formatif • Simpan Nilai ke Firestore</Text>
         </View>
         <View style={s.bannerQuizBtn}>
           <Text style={s.bannerQuizBtnTxt}>Mulai Kuis</Text>

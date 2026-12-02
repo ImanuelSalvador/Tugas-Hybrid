@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "552655351129",
+    "project_id": "apps-hybrid",
+    "storage_bucket": "apps-hybrid.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:552655351129:android:57d55b1b36b1274cc0f048",
+        "android_client_info": {
+          "package_name": "com.binus.happylearn"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "552655351129-f0tr4jm27cgb01ffduhiviihnp0tosg0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBTOLemiorSVwK0BRs5QTkDL1ICP1CIJMs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "552655351129-f0tr4jm27cgb01ffduhiviihnp0tosg0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

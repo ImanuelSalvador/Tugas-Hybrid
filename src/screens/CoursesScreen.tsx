@@ -7,21 +7,29 @@ import {
   COURSES_DATABASE,
   CATEGORIES_CATALOG,
   type CourseItem,
+  type StudentProfile,
   type TabRoute,
 } from '../data/coursesData';
+import {
+  fetchUserBookmarkIds,
+  setCourseBookmarkInFirestore,
+  fetchRpsProgressFromFirestore,
+  saveRpsProgressToFirestore,
+} from '../services/firestoreService';
 
 /**
- * Course catalog and syllabus inspector screen written in TypeScript React Native.
- * Implements declarative search filtering via useMemo and interactive RPS checklist inside ModalDialog.
+ * Course catalog and syllabus inspector screen synced with Cloud Firestore.
+ * Bookmarks and weekly RPS checklist progress persist under users/{uid}.
  *
  * @author AI Assistant Collaboration
  */
 interface CoursesScreenProps {
+  user?: StudentProfile;
   onNavigate?: (tab: TabRoute) => void;
   courseAwal?: CourseItem | null;
 }
 
-export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenProps) {
+export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesScreenProps) {
   const [coursesCollection, setCoursesCollection] = useState<CourseItem[]>(COURSES_DATABASE);
   const [searchTermQuery, setSearchTermQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('Semua');
@@ -43,6 +51,27 @@ export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenP
       setIsDetailModalVisible(true);
     }
   }, [courseAwal]);
+
+  useEffect(() => {
+    if (!user?.uid || !user.emailVerified) return;
+    fetchUserBookmarkIds(user.uid)
+      .then((savedIds) => {
+        if (savedIds.size === 0) return;
+        setCoursesCollection((prev) =>
+          prev.map((c) => ({ ...c, tersimpan: savedIds.has(c.id) }))
+        );
+      })
+      .catch(() => undefined);
+  }, [user?.uid, user?.emailVerified]);
+
+  useEffect(() => {
+    if (!user?.uid || !user.emailVerified || !activeCourseDetailRecord) return;
+    fetchRpsProgressFromFirestore(user.uid, activeCourseDetailRecord.id)
+      .then((savedMap) => {
+        if (savedMap) setCheckedWeeksMap(savedMap);
+      })
+      .catch(() => undefined);
+  }, [user?.uid, user?.emailVerified, activeCourseDetailRecord]);
 
   const memoizedFilteredCourseList = useMemo(() => {
     return coursesCollection.filter((record) => {
@@ -68,16 +97,38 @@ export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenP
   }
 
   function handleToggleBookmark(targetId: string) {
+    const target = coursesCollection.find((c) => c.id === targetId);
+    if (!target) return;
+    const nextSaved = !target.tersimpan;
+
     setCoursesCollection((prev) =>
-      prev.map((c) => (c.id === targetId ? { ...c, tersimpan: !c.tersimpan } : c))
+      prev.map((c) => (c.id === targetId ? { ...c, tersimpan: nextSaved } : c))
     );
+
+    if (user?.uid && user.emailVerified) {
+      setCourseBookmarkInFirestore(
+        user.uid,
+        { id: target.id, title: target.title, code: target.code, category: target.category },
+        nextSaved
+      ).catch(() => undefined);
+    }
   }
 
   function handleToggleWeekCheck(weekNum: number) {
-    setCheckedWeeksMap((prev) => ({
-      ...prev,
-      [weekNum]: !prev[weekNum],
-    }));
+    const updatedMap = {
+      ...checkedWeeksMap,
+      [weekNum]: !checkedWeeksMap[weekNum],
+    };
+    setCheckedWeeksMap(updatedMap);
+
+    if (user?.uid && user.emailVerified && activeCourseDetailRecord) {
+      saveRpsProgressToFirestore(
+        user.uid,
+        activeCourseDetailRecord.id,
+        updatedMap,
+        activeCourseDetailRecord.rps.length
+      ).catch(() => undefined);
+    }
   }
 
   function handleTriggerDownload() {
@@ -94,7 +145,7 @@ export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenP
       <View style={styles.headerContainer}>
         <Text style={styles.screenTitle}>Katalog & Silabus Perkuliahan</Text>
         <Text style={styles.screenSubtitle}>
-          Rencana Pembelajaran Semester (RPS) Program Studi Teknik Informatika
+          Rencana Pembelajaran Semester (RPS) Tersinkronisasi dengan Cloud Firestore
         </Text>
       </View>
 
@@ -222,7 +273,7 @@ export default function CoursesScreen({ onNavigate, courseAwal }: CoursesScreenP
 
             <Text style={styles.detailSectionHeader}>Rencana Pertemuan Mingguan (RPS)</Text>
             <Text style={styles.detailSectionSub}>
-              Klik butir pertemuan untuk menandai materi telah dipelajari:
+              Klik butir pertemuan untuk menandai dan menyimpan progres ke Firestore:
             </Text>
 
             {activeCourseDetailRecord.rps.map((meeting) => {

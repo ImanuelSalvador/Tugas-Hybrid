@@ -1,24 +1,45 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import Icon from '../components/Icon';
-import { QUIZ_QUESTION_BANK, type QuizQuestion, type TabRoute } from '../data/coursesData';
+import {
+  QUIZ_QUESTION_BANK,
+  type QuizQuestion,
+  type QuizAttemptRecord,
+  type StudentProfile,
+  type TabRoute,
+} from '../data/coursesData';
+import {
+  saveQuizAttemptToFirestore,
+  fetchQuizAttemptsFromFirestore,
+} from '../services/firestoreService';
 
 /**
  * Formative self-evaluation interactive quiz screen with 300s countdown timer.
- * Built using React Native Core Components and strongly-typed TypeScript hooks.
+ * Automatically persists completed attempts to Cloud Firestore under users/{uid}/quizAttempts.
  *
  * @author AI Assistant Collaboration
  */
 interface QuizScreenProps {
+  user?: StudentProfile;
   onNavigate?: (tab: TabRoute) => void;
 }
 
-export default function QuizScreen({ onNavigate }: QuizScreenProps) {
+export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
   const [selectedAnswersMap, setSelectedAnswersMap] = useState<Record<number, number>>({});
   const [remainingTimerSeconds, setRemainingTimerSeconds] = useState(300);
   const [isQuizSubmitted, setIsQuizSubmitted] = useState(false);
   const [expandedExplanationMap, setExpandedExplanationMap] = useState<Record<number, boolean>>({});
+  const [recentAttempts, setRecentAttempts] = useState<QuizAttemptRecord[]>([]);
+  const [syncMessage, setSyncMessage] = useState('');
+  const hasSavedAttemptRef = useRef(false);
+
+  useEffect(() => {
+    if (!user?.uid || !user.emailVerified) return;
+    fetchQuizAttemptsFromFirestore(user.uid)
+      .then((rows) => setRecentAttempts(rows))
+      .catch(() => undefined);
+  }, [user?.uid, user?.emailVerified]);
 
   useEffect(() => {
     if (isQuizSubmitted || remainingTimerSeconds <= 0) return;
@@ -35,14 +56,6 @@ export default function QuizScreen({ onNavigate }: QuizScreenProps) {
     return () => clearInterval(intervalTimerId);
   }, [isQuizSubmitted, remainingTimerSeconds]);
 
-  function handleSelectOption(optionIndex: number) {
-    if (isQuizSubmitted) return;
-    setSelectedAnswersMap((prev) => ({
-      ...prev,
-      [activeQuestionIndex]: optionIndex,
-    }));
-  }
-
   function handleCalculateScore() {
     let correctTotal = 0;
     QUIZ_QUESTION_BANK.forEach((q, idx) => {
@@ -58,7 +71,45 @@ export default function QuizScreen({ onNavigate }: QuizScreenProps) {
     return { correctTotal, percentage };
   }
 
+  useEffect(() => {
+    if (!isQuizSubmitted || hasSavedAttemptRef.current) return;
+    if (!user?.uid || !user.emailVerified) return;
+
+    hasSavedAttemptRef.current = true;
+    const { correctTotal, percentage } = handleCalculateScore();
+    const answeredCount = Object.keys(selectedAnswersMap).length;
+
+    saveQuizAttemptToFirestore(user.uid, {
+      courseId: 'hybrid-apps-01',
+      score: percentage,
+      correctCount: correctTotal,
+      totalQuestions: QUIZ_QUESTION_BANK.length,
+      answeredCount,
+      remainingSeconds: remainingTimerSeconds,
+    })
+      .then(() => {
+        setSyncMessage('Nilai tersimpan ke Cloud Firestore.');
+        return fetchQuizAttemptsFromFirestore(user.uid as string);
+      })
+      .then((rows) => {
+        if (rows) setRecentAttempts(rows);
+      })
+      .catch(() => {
+        setSyncMessage('Catatan: Cloud Firestore API belum diaktifkan di project apps-hybrid.');
+      });
+  });
+
+  function handleSelectOption(optionIndex: number) {
+    if (isQuizSubmitted) return;
+    setSelectedAnswersMap((prev) => ({
+      ...prev,
+      [activeQuestionIndex]: optionIndex,
+    }));
+  }
+
   function handleRestartQuiz() {
+    hasSavedAttemptRef.current = false;
+    setSyncMessage('');
     setSelectedAnswersMap({});
     setActiveQuestionIndex(0);
     setRemainingTimerSeconds(300);
@@ -111,7 +162,7 @@ export default function QuizScreen({ onNavigate }: QuizScreenProps) {
       <View style={styles.headerBar}>
         <View style={{ flex: 1, marginRight: 8 }}>
           <Text style={styles.headerTitle}>Kuis Formatif Mandiri</Text>
-          <Text style={styles.headerSubtitle}>COMP6923051 • Hybrid Application Development</Text>
+          <Text style={styles.headerSubtitle}>COMP6923051 • Tersimpan di Firestore</Text>
         </View>
         <View style={[styles.timerBadge, remainingTimerSeconds < 60 && styles.timerBadgeWarning]}>
           <Icon name="timer" size={16} color={remainingTimerSeconds < 60 ? '#ef4444' : '#1f654d'} />
@@ -306,7 +357,7 @@ export default function QuizScreen({ onNavigate }: QuizScreenProps) {
             {percentage >= 70 ? 'Hasil Evaluasi: Sangat Memuaskan' : 'Hasil Evaluasi: Remedial Mandiri'}
           </Text>
           <Text style={styles.resultSubText}>
-            Evaluasi pemahaman kompetensi Hybrid Application Development (React Native)
+            {syncMessage || 'Evaluasi pemahaman kompetensi Hybrid Application Development'}
           </Text>
 
           <View style={styles.scoreMetricBox}>
@@ -321,10 +372,24 @@ export default function QuizScreen({ onNavigate }: QuizScreenProps) {
               ]}
             >
               <Text style={styles.competencyStatusText}>
-                {percentage >= 70 ? 'STATUS: KOMPETEN (LULUS UTS)' : 'STATUS: PERLU REMEDIAL MANDIRI'}
+                {percentage >= 70 ? 'STATUS: KOMPETEN (LULUS)' : 'STATUS: PERLU REMEDIAL MANDIRI'}
               </Text>
             </View>
           </View>
+
+          {recentAttempts.length > 0 ? (
+            <View style={styles.historyBox}>
+              <Text style={styles.historyTitle}>Riwayat Skor di Cloud Firestore:</Text>
+              {recentAttempts.map((item) => (
+                <View key={item.id} style={styles.historyRow}>
+                  <Text style={styles.historyText}>
+                    {item.score}% ({item.correctCount}/{item.totalQuestions})
+                  </Text>
+                  <Text style={styles.historyDate}>{item.createdAtText}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           <View style={styles.reviewHeaderRow}>
             <Text style={styles.reviewSectionTitle}>Audit Pembahasan Kunci Jawaban Resmi</Text>
@@ -822,7 +887,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
   scoreNumberDisplay: {
     fontSize: 42,
@@ -851,6 +916,37 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#ffffff',
     letterSpacing: 0.5,
+  },
+  historyBox: {
+    width: '100%',
+    backgroundColor: '#faf7f2',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e7e5e4',
+    marginBottom: 16,
+  },
+  historyTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#1c1917',
+    marginBottom: 6,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#f5f0e8',
+  },
+  historyText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1f654d',
+  },
+  historyDate: {
+    fontSize: 10,
+    color: '#78716c',
   },
   reviewHeaderRow: {
     alignSelf: 'stretch',

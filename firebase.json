@@ -1,0 +1,19 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "HappyLearn BINUS",
+        "supportEmail": "warindonesian9@gmail.com",
+        "authorizedRedirectUris": [
+          "https://apps-hybrid.firebaseapp.com/__/auth/handler",
+          "http://localhost:8081"
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,102 +9,111 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
 import InputField from '../components/InputField';
 import Logo from '../components/Logo';
 import Icon from '../components/Icon';
-import type { StudentProfile, TabRoute } from '../data/coursesData';
+import { GOOGLE_WEB_CLIENT_ID, GOOGLE_ANDROID_CLIENT_ID } from '../services/firebase';
+import {
+  loginWithEmailPassword,
+  registerWithEmailVerification,
+  signInWithGoogleIdToken,
+  mapAuthErrorMessage,
+} from '../services/authService';
 
-interface LoginScreenProps {
-  onLoginSuccess?: (userData: StudentProfile, targetTab?: TabRoute) => void;
-}
+WebBrowser.maybeCompleteAuthSession();
 
-export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
+export default function LoginScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [u, setU] = useState('student');
-  const [p, setP] = useState('12345');
-  const [nama, setNama] = useState('Djie, Fernando S.V.W');
-  const [nim, setNim] = useState('2802458592');
-  const [email, setEmail] = useState('djie.wijaya@binus.ac.id');
+  const [emailInput, setEmailInput] = useState('');
+  const [p, setP] = useState('');
+  const [nama, setNama] = useState('');
+  const [nim, setNim] = useState('');
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [show, setShow] = useState(false);
 
-  function submitAuth() {
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    androidClientId: GOOGLE_ANDROID_CLIENT_ID,
+  });
+
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const idToken = response.params?.id_token;
+      if (!idToken) {
+        setErr('Token Google Sign-In tidak ditemukan.');
+        setGoogleLoading(false);
+        return;
+      }
+      setGoogleLoading(true);
+      setErr('');
+      signInWithGoogleIdToken(idToken)
+        .catch((e) => setErr(mapAuthErrorMessage(e)))
+        .finally(() => setGoogleLoading(false));
+    } else if (response?.type === 'error') {
+      setErr('Login Google dibatalkan atau gagal: ' + (response.error?.message || 'OAuth error'));
+      setGoogleLoading(false);
+    } else if (response?.type === 'dismiss') {
+      setGoogleLoading(false);
+    }
+  }, [response]);
+
+  async function submitAuth() {
     setErr('');
-    if (mode === 'login') {
-      if (!u.trim() || !p.trim()) {
-        setErr('NIM dan kata sandi wajib diisi!');
+    setInfo('');
+    if (!emailInput.trim() || !p.trim()) {
+      setErr('Alamat email dan kata sandi wajib diisi!');
+      return;
+    }
+
+    if (mode === 'register') {
+      if (!nama.trim() || !nim.trim()) {
+        setErr('Nama lengkap dan NIM wajib dilengkapi untuk pendaftaran!');
         return;
       }
-      setLoading(true);
-      setTimeout(() => {
-        const valU = u.trim().toLowerCase();
-        if ((valU === 'student' || valU === 'fernando' || valU === '2802458592') && p === '12345') {
-          setLoading(false);
-          if (onLoginSuccess) {
-            onLoginSuccess(
-              {
-                name: 'Djie, Fernando S.V.W',
-                studentId: '2802458592',
-                username: u,
-                email: 'djie.wijaya@binus.ac.id',
-              },
-              'home'
-            );
-          }
-        } else {
-          setLoading(false);
-          setErr('Kredensial tidak cocok (coba akun demo: student / 12345)');
-        }
-      }, 300);
-    } else {
-      if (!nama.trim() || !nim.trim() || !email.trim() || !p.trim()) {
-        setErr('Seluruh data formulir wajib dilengkapi!');
+      if (p.trim().length < 6) {
+        setErr('Kata sandi minimal 6 karakter sesuai standar keamanan Firebase.');
         return;
       }
-      setLoading(true);
-      setTimeout(() => {
-        setLoading(false);
-        if (onLoginSuccess) {
-          onLoginSuccess(
-            {
-              name: nama,
-              studentId: nim,
-              username: nim,
-              email,
-            },
-            'home'
-          );
-        }
-      }, 300);
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        await loginWithEmailPassword(emailInput, p);
+      } else {
+        await registerWithEmailVerification({
+          name: nama,
+          studentId: nim,
+          email: emailInput,
+          password: p,
+        });
+        setInfo('Pendaftaran berhasil! Email verifikasi telah dikirim ke inbox Anda.');
+      }
+    } catch (e) {
+      setErr(mapAuthErrorMessage(e));
+    } finally {
+      setLoading(false);
     }
   }
 
-  function masukKuisCepat() {
-    if (onLoginSuccess) {
-      onLoginSuccess(
-        {
-          name: 'Djie, Fernando S.V.W',
-          studentId: '2802458592',
-          username: 'student',
-          email: 'djie.wijaya@binus.ac.id',
-        },
-        'quiz'
-      );
+  async function handleGoogleLogin() {
+    setErr('');
+    setInfo('');
+    if (!request) {
+      setErr('Konfigurasi Google OAuth sedang dimuat. Silakan coba sesaat lagi.');
+      return;
     }
-  }
-
-  function isiOtomatisDemo() {
-    if (mode === 'login') {
-      setU('student');
-      setP('12345');
-      setErr('');
-    } else {
-      setNama('Djie, Fernando S.V.W');
-      setNim('2802458592');
-      setEmail('djie.wijaya@binus.ac.id');
-      setP('12345');
-      setErr('');
+    setGoogleLoading(true);
+    try {
+      await promptAsync();
+    } catch (e) {
+      setErr(mapAuthErrorMessage(e));
+      setGoogleLoading(false);
     }
   }
 
@@ -125,12 +134,12 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
           <View style={s.welcomeWrap}>
             <Text style={s.welcomeTitle}>
-              {mode === 'login' ? 'Selamat Datang Kembali' : 'Pendaftaran Akun Baru'}
+              {mode === 'login' ? 'Masuk ke HappyLearn' : 'Daftar & Verifikasi Email'}
             </Text>
             <Text style={s.welcomeSub}>
               {mode === 'login'
-                ? 'Masuk untuk mengakses materi perkuliahan & kuis'
-                : 'Lengkapi data mahasiswa untuk membuat sesi baru'}
+                ? 'Autentikasi terintegrasi Firebase Auth & Cloud Firestore'
+                : 'Daftar menggunakan email aktif untuk menerima tautan verifikasi'}
             </Text>
           </View>
 
@@ -139,6 +148,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               onPress={() => {
                 setMode('login');
                 setErr('');
+                setInfo('');
               }}
               style={[s.tabBtn, mode === 'login' && s.tabBtnActive]}
             >
@@ -148,6 +158,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               onPress={() => {
                 setMode('register');
                 setErr('');
+                setInfo('');
               }}
               style={[s.tabBtn, mode === 'register' && s.tabBtnActive]}
             >
@@ -162,119 +173,109 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </View>
           ) : null}
 
-          {mode === 'login' ? (
-            <View>
-              <InputField
-                label="NIM atau Username Mahasiswa"
-                val={u}
-                onChangeText={(txt) => {
-                  setU(txt);
-                  if (err) setErr('');
-                }}
-                placeholder="Contoh: student atau 2802458592"
-                iconName="id"
-              />
-              <InputField
-                label="Kata Sandi Akun"
-                val={p}
-                onChangeText={(txt) => {
-                  setP(txt);
-                  if (err) setErr('');
-                }}
-                placeholder="Masukkan kata sandi akun"
-                secureTextEntry={!show}
-                iconName="lock"
-                rightBtn={
-                  <TouchableOpacity onPress={() => setShow(!show)} style={s.showBtn}>
-                    <Text style={s.showTxt}>{show ? 'Sembunyikan' : 'Tampilkan'}</Text>
-                  </TouchableOpacity>
-                }
-              />
+          {info ? (
+            <View style={s.infoAlert}>
+              <Icon name="check" size={14} color="#1f654d" />
+              <Text style={s.infoAlertTxt}>{info}</Text>
             </View>
-          ) : (
+          ) : null}
+
+          {mode === 'register' ? (
             <View>
               <InputField
                 label="Nama Lengkap Mahasiswa"
                 val={nama}
-                onChangeText={setNama}
+                onChangeText={(txt) => {
+                  setNama(txt);
+                  if (err) setErr('');
+                }}
                 placeholder="Contoh: Djie, Fernando S.V.W"
                 iconName="edit"
               />
               <InputField
                 label="Nomor Induk Mahasiswa (NIM)"
                 val={nim}
-                onChangeText={setNim}
+                onChangeText={(txt) => {
+                  setNim(txt);
+                  if (err) setErr('');
+                }}
                 placeholder="10 Digit NIM BINUS"
                 iconName="id"
               />
-              <InputField
-                label="Alamat Email BINUS"
-                val={email}
-                onChangeText={setEmail}
-                placeholder="nama@binus.ac.id"
-                iconName="mail"
-              />
-              <InputField
-                label="Buat Kata Sandi"
-                val={p}
-                onChangeText={setP}
-                placeholder="Minimal 5 karakter aman"
-                secureTextEntry={!show}
-                iconName="lock"
-                rightBtn={
-                  <TouchableOpacity onPress={() => setShow(!show)} style={s.showBtn}>
-                    <Text style={s.showTxt}>{show ? 'Sembunyikan' : 'Tampilkan'}</Text>
-                  </TouchableOpacity>
-                }
-              />
             </View>
-          )}
+          ) : null}
+
+          <InputField
+            label="Alamat Email"
+            val={emailInput}
+            onChangeText={(txt) => {
+              setEmailInput(txt);
+              if (err) setErr('');
+            }}
+            placeholder="nama@binus.ac.id atau email Google"
+            iconName="mail"
+          />
+
+          <InputField
+            label="Kata Sandi"
+            val={p}
+            onChangeText={(txt) => {
+              setP(txt);
+              if (err) setErr('');
+            }}
+            placeholder="Minimal 6 karakter"
+            secureTextEntry={!show}
+            iconName="lock"
+            rightBtn={
+              <TouchableOpacity onPress={() => setShow(!show)} style={s.showBtn}>
+                <Text style={s.showTxt}>{show ? 'Sembunyikan' : 'Tampilkan'}</Text>
+              </TouchableOpacity>
+            }
+          />
 
           <TouchableOpacity
             onPress={submitAuth}
-            disabled={loading}
+            disabled={loading || googleLoading}
             activeOpacity={0.88}
-            style={[s.btnSubmit, loading && { opacity: 0.75 }]}
+            style={[s.btnSubmit, (loading || googleLoading) && { opacity: 0.75 }]}
           >
             {loading ? (
               <ActivityIndicator color="#ffffff" size="small" />
             ) : (
               <View style={s.btnContentRow}>
                 <Text style={s.btnSubmitTxt}>
-                  {mode === 'login' ? 'Masuk ke Beranda' : 'Daftarkan Akun'}
+                  {mode === 'login' ? 'Masuk dengan Email' : 'Daftar & Kirim Verifikasi Email'}
                 </Text>
                 <Icon name="arrowRight" size={16} color="#ffffff" />
               </View>
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={masukKuisCepat}
-            activeOpacity={0.85}
-            style={s.btnKuisLangsung}
-          >
-            <Icon name="quiz" size={16} color="#1f654d" />
-            <Text style={s.btnKuisLangsungTxt}>Buka dan Kerjakan Kuis UTS Langsung</Text>
-          </TouchableOpacity>
+          <View style={s.dividerRow}>
+            <View style={s.dividerLine} />
+            <Text style={s.dividerTxt}>atau lanjutkan dengan</Text>
+            <View style={s.dividerLine} />
+          </View>
 
-          <TouchableOpacity onPress={isiOtomatisDemo} activeOpacity={0.8} style={s.demoCard}>
-            <View style={s.demoBadge}>
-              <Text style={s.demoBadgeTxt}>DEMO CEPAT</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.demoTitle}>
-                {mode === 'login' ? 'Gunakan Akun Mahasiswa Demo' : 'Isi Formulir Pendaftaran Demo'}
-              </Text>
-              <Text style={s.demoSub}>
-                {mode === 'login' ? 'User: student | Sandi: 12345' : 'NIM: 2802458592 | Email BINUS'}
-              </Text>
-            </View>
-            <Icon name="arrowRight" size={16} color="#b45309" />
+          <TouchableOpacity
+            onPress={handleGoogleLogin}
+            disabled={!request || googleLoading || loading}
+            activeOpacity={0.85}
+            style={[s.btnGoogle, (!request || googleLoading) && { opacity: 0.7 }]}
+          >
+            {googleLoading ? (
+              <ActivityIndicator color="#1c1917" size="small" />
+            ) : (
+              <View style={s.btnContentRow}>
+                <Icon name="google" size={17} color="#dc2626" />
+                <Text style={s.btnGoogleTxt}>Masuk dengan Google Account</Text>
+              </View>
+            )}
           </TouchableOpacity>
 
           <View style={s.infoFoot}>
-            <Text style={s.infoFootTxt}>Djie, Fernando S.V.W (NIM: 2802458592)</Text>
-            <Text style={s.infoFootSub}>Kelas LA95 • Hybrid App Development COMP6923051</Text>
+            <Text style={s.infoFootTxt}>Firebase Project: apps-hybrid (asia-southeast2)</Text>
+            <Text style={s.infoFootSub}>Email Verification + Google OAuth + Cloud Firestore</Text>
           </View>
         </View>
       </ScrollView>
@@ -316,7 +317,7 @@ const s = StyleSheet.create({
   },
   welcomeWrap: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   welcomeTitle: {
     fontSize: 18,
@@ -335,7 +336,7 @@ const s = StyleSheet.create({
     backgroundColor: '#f5f0e8',
     borderRadius: 14,
     padding: 4,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   tabBtn: {
     flex: 1,
@@ -378,6 +379,24 @@ const s = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
+  infoAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#e8f3ee',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 14,
+  },
+  infoAlertTxt: {
+    fontSize: 11,
+    color: '#1f654d',
+    fontWeight: '600',
+    flex: 1,
+  },
   showBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -395,8 +414,7 @@ const s = StyleSheet.create({
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
-    marginBottom: 10,
+    marginTop: 4,
   },
   btnContentRow: {
     flexDirection: 'row',
@@ -404,59 +422,42 @@ const s = StyleSheet.create({
     gap: 8,
   },
   btnSubmitTxt: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#ffffff',
   },
-  btnKuisLangsung: {
+  dividerRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 14,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e7e5e4',
+  },
+  dividerTxt: {
+    fontSize: 10.5,
+    color: '#78716c',
+    fontWeight: '600',
+  },
+  btnGoogle: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e7e5e4',
+    borderBottomWidth: 3,
+    borderBottomColor: '#d6d3d1',
+    borderRadius: 14,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#e8f3ee',
-    borderWidth: 1.5,
-    borderColor: '#a7f3d0',
-    borderRadius: 14,
-    paddingVertical: 11,
-    marginBottom: 14,
-  },
-  btnKuisLangsungTxt: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#1f654d',
-  },
-  demoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fffbeb',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: '#fde68a',
-    gap: 10,
     marginBottom: 16,
   },
-  demoBadge: {
-    backgroundColor: '#f59e0b',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  demoBadgeTxt: {
-    fontSize: 9,
+  btnGoogleTxt: {
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.4,
-  },
-  demoTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#92400e',
-  },
-  demoSub: {
-    fontSize: 10,
-    color: '#b45309',
-    marginTop: 1,
+    color: '#1c1917',
   },
   infoFoot: {
     alignItems: 'center',
@@ -465,9 +466,9 @@ const s = StyleSheet.create({
     borderTopColor: '#f5f0e8',
   },
   infoFootTxt: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
-    color: '#78716c',
+    color: '#1f654d',
   },
   infoFootSub: {
     fontSize: 10,

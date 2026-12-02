@@ -29,7 +29,10 @@ export type IconName =
   | 'bell'
   | 'cap'
   | 'edit'
-  | 'refresh';
+  | 'refresh'
+  | 'google'
+  | 'shield'
+  | 'mailOpen';
 
 type IoniconGlyph = ComponentProps<typeof Ionicons>['name'];
 
@@ -53,6 +56,9 @@ const ICON_MAP: Record<IconName, IoniconGlyph> = {
   cap: 'school-outline',
   edit: 'create-outline',
   refresh: 'refresh-outline',
+  google: 'logo-google',
+  shield: 'shield-checkmark-outline',
+  mailOpen: 'mail-open-outline',
 };
 
 interface IconProps {

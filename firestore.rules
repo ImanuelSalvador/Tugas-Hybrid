@@ -1,0 +1,374 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, must equal {userId}) - Firebase Auth UID
+//   - email: string (required, valid email <= 254 chars) - User email address (PII)
+//   - name: string (required, 1..120 chars) - Display/full name
+//   - provider: string (required, 'password' | 'google.com') - Auth provider ID
+//   - emailVerified: bool (optional) - Client-synced verification flag (never trusted for authz)
+//   - photoURL: string | null (optional, <= 2048 chars, http/https URL or empty) - Avatar URL
+//   - studentId: string (optional, 0..40 chars) - Student NIM
+//   - username: string (optional, 0..60 chars) - Student username
+//   - institution: string (optional, 0..120 chars) - Institution name
+//   - major: string (optional, 0..120 chars) - Study program / major
+//   - classGroup: string (optional, 0..40 chars) - Class code
+//   - semester: int (optional, 1..20) - Current semester
+//   - gpa: number (optional, 0..4) - Cumulative GPA
+//   - completedCredits: int (optional, 0..300) - Completed SKS credits
+//   - createdAt: timestamp (optional, immutable once set) - Profile creation time
+//   - updatedAt: timestamp (optional) - Last profile update time
+//   - lastLoginAt: timestamp (optional) - Last sign-in time
+//
+// Subcollection: users/{userId}/bookmarks
+// Document ID: {courseId}
+// Fields:
+//   - courseId: string (required, immutable, must equal {courseId}, 1..100 chars)
+//   - uid: string (optional, immutable, must equal {userId})
+//   - bookmarked: bool (optional)
+//   - tersimpan: bool (optional)
+//   - saved: bool (optional)
+//   - title: string (optional, 0..200 chars)
+//   - code: string (optional, 0..50 chars)
+//   - category: string (optional, 0..60 chars)
+//   - createdAt: timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Subcollection: users/{userId}/rpsProgress
+// Document ID: {courseId}
+// Fields:
+//   - courseId: string (required, immutable, must equal {courseId}, 1..100 chars)
+//   - uid: string (optional, immutable, must equal {userId})
+//   - checkedWeeks: map (optional, <= 30 entries) - Week number -> bool completion map
+//   - completedWeeks: list (optional, <= 30 items) - List of completed week numbers
+//   - progressPercent: number (optional, 0..100)
+//   - progresPercent: number (optional, 0..100)
+//   - createdAt: timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Subcollection: users/{userId}/quizAttempts
+// Document ID: {attemptId}
+// Fields:
+//   - uid: string (optional, immutable, must equal {userId})
+//   - courseId: string (optional, 1..100 chars)
+//   - score: number (required if percentage absent, 0..100)
+//   - percentage: number (required if score absent, 0..100)
+//   - correctCount: int (optional, 0..100)
+//   - correctTotal: int (optional, 0..100)
+//   - totalQuestions: int (optional, 1..100)
+//   - answeredCount: int (optional, 0..100)
+//   - passed: bool (optional)
+//   - answers: map | list (optional, <= 100 entries)
+//   - durationSeconds: number (optional, 0..7200)
+//   - remainingSeconds: number (optional, 0..7200)
+//   - createdAt: timestamp (optional, immutable once set)
+//   - submittedAt: timestamp (optional, immutable once set)
+//   - completedAt: timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: courses
+// Document ID: {courseId}
+// Public read-only course catalog (writes forbidden from client; seeded via Admin SDK).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request has an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user's email is verified in their Auth token
+    function isEmailVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    // Require both path ownership and a verified email claim
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && isEmailVerified();
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Enforce strict schema with no extraneous fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Prevent modification of immutable fields on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string field if present
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional bool field if present
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is bool;
+    }
+
+    // Validate optional timestamp field if present
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is timestamp;
+    }
+
+    // Validate optional int within inclusive bounds
+    function isValidOptionalIntRange(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is int &&
+              request.resource.data[field] >= minVal &&
+              request.resource.data[field] <= maxVal);
+    }
+
+    // Validate optional number (int or float) within inclusive bounds
+    function isValidOptionalNumberRange(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is number &&
+              request.resource.data[field] >= minVal &&
+              request.resource.data[field] <= maxVal);
+    }
+
+    // Validate URL format (http:// or https://)
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate optional photoURL (absent, null, empty string, or valid http/https URL)
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoURL' in data) ||
+             data.photoURL == null ||
+             (data.photoURL is string &&
+              (data.photoURL == '' || isValidUrl(data.photoURL)));
+    }
+
+    // Validate email format and length
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate optional uid field matches the owning userId
+    function isValidOptionalUid(data, userId) {
+      return !('uid' in data) ||
+             (data.uid is string && data.uid == userId);
+    }
+
+    // Protect an optional creation timestamp from modification once set
+    function immutableIfPreviouslySet(field) {
+      return !(field in resource.data) ||
+             (field in request.resource.data &&
+              request.resource.data[field] == resource.data[field]);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      return hasRequiredFields(['uid', 'email', 'name', 'provider']) &&
+             hasOnlyAllowedFields([
+               'uid', 'email', 'name', 'provider', 'emailVerified', 'photoURL',
+               'studentId', 'username', 'institution', 'major', 'classGroup',
+               'semester', 'gpa', 'completedCredits',
+               'createdAt', 'updatedAt', 'lastLoginAt'
+             ]) &&
+             data.uid is string && data.uid == userId &&
+             isValidEmail(data.email) &&
+             validStringLength('name', 1, 120) &&
+             data.provider is string && data.provider in ['password', 'google.com'] &&
+             isValidOptionalBool('emailVerified') &&
+             isValidOptionalPhotoUrl(data) &&
+             isValidOptionalString('studentId', 0, 40) &&
+             isValidOptionalString('username', 0, 60) &&
+             isValidOptionalString('institution', 0, 120) &&
+             isValidOptionalString('major', 0, 120) &&
+             isValidOptionalString('classGroup', 0, 40) &&
+             isValidOptionalIntRange('semester', 1, 20) &&
+             isValidOptionalNumberRange('gpa', 0, 4) &&
+             isValidOptionalIntRange('completedCredits', 0, 300) &&
+             isValidOptionalTimestamp('createdAt') &&
+             isValidOptionalTimestamp('updatedAt') &&
+             isValidOptionalTimestamp('lastLoginAt');
+    }
+
+    function isValidBookmark(data, courseId, userId) {
+      return hasRequiredFields(['courseId']) &&
+             hasOnlyAllowedFields([
+               'courseId', 'uid', 'bookmarked', 'tersimpan', 'saved',
+               'title', 'code', 'category', 'createdAt', 'updatedAt'
+             ]) &&
+             data.courseId is string &&
+             data.courseId == courseId &&
+             data.courseId.size() >= 1 &&
+             data.courseId.size() <= 100 &&
+             isValidOptionalUid(data, userId) &&
+             isValidOptionalBool('bookmarked') &&
+             isValidOptionalBool('tersimpan') &&
+             isValidOptionalBool('saved') &&
+             isValidOptionalString('title', 0, 200) &&
+             isValidOptionalString('code', 0, 50) &&
+             isValidOptionalString('category', 0, 60) &&
+             isValidOptionalTimestamp('createdAt') &&
+             isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidRpsProgress(data, courseId, userId) {
+      return hasRequiredFields(['courseId']) &&
+             hasOnlyAllowedFields([
+               'courseId', 'uid', 'checkedWeeks', 'completedWeeks',
+               'progressPercent', 'progresPercent', 'createdAt', 'updatedAt'
+             ]) &&
+             data.courseId is string &&
+             data.courseId == courseId &&
+             data.courseId.size() >= 1 &&
+             data.courseId.size() <= 100 &&
+             isValidOptionalUid(data, userId) &&
+             (!('checkedWeeks' in data) ||
+              (data.checkedWeeks is map && data.checkedWeeks.size() <= 30)) &&
+             (!('completedWeeks' in data) ||
+              (data.completedWeeks is list && data.completedWeeks.size() <= 30)) &&
+             isValidOptionalNumberRange('progressPercent', 0, 100) &&
+             isValidOptionalNumberRange('progresPercent', 0, 100) &&
+             isValidOptionalTimestamp('createdAt') &&
+             isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return hasOnlyAllowedFields([
+               'uid', 'courseId', 'score', 'percentage',
+               'correctCount', 'correctTotal', 'totalQuestions', 'answeredCount',
+               'passed', 'answers', 'durationSeconds', 'remainingSeconds',
+               'createdAt', 'submittedAt', 'completedAt', 'updatedAt'
+             ]) &&
+             // Require at least one score metric and one timestamp on every attempt
+             ('score' in data || 'percentage' in data) &&
+             ('createdAt' in data || 'submittedAt' in data || 'completedAt' in data) &&
+             isValidOptionalUid(data, userId) &&
+             isValidOptionalString('courseId', 1, 100) &&
+             isValidOptionalNumberRange('score', 0, 100) &&
+             isValidOptionalNumberRange('percentage', 0, 100) &&
+             isValidOptionalIntRange('correctCount', 0, 100) &&
+             isValidOptionalIntRange('correctTotal', 0, 100) &&
+             isValidOptionalIntRange('totalQuestions', 1, 100) &&
+             isValidOptionalIntRange('answeredCount', 0, 100) &&
+             isValidOptionalBool('passed') &&
+             (!('answers' in data) ||
+              ((data.answers is map || data.answers is list) && data.answers.size() <= 100)) &&
+             isValidOptionalNumberRange('durationSeconds', 0, 7200) &&
+             isValidOptionalNumberRange('remainingSeconds', 0, 7200) &&
+             isValidOptionalTimestamp('createdAt') &&
+             isValidOptionalTimestamp('submittedAt') &&
+             isValidOptionalTimestamp('completedAt') &&
+             isValidOptionalTimestamp('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User Profile Documents
+    // Owner can read/create/update their own profile (even before email verification).
+    // Client-side deletion is disabled.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(request.resource.data, userId) &&
+                       areImmutableFieldsUnchanged(['uid']) &&
+                       immutableIfPreviouslySet('createdAt');
+      allow delete: if false;
+
+      // Bookmarked Courses Subcollection (requires verified email + ownership)
+      match /bookmarks/{courseId} {
+        allow read: if isVerifiedOwner(userId);
+        allow create: if isVerifiedOwner(userId) &&
+                         isValidBookmark(request.resource.data, courseId, userId);
+        allow update: if isVerifiedOwner(userId) &&
+                         isValidBookmark(request.resource.data, courseId, userId) &&
+                         areImmutableFieldsUnchanged(['courseId']) &&
+                         immutableIfPreviouslySet('uid') &&
+                         immutableIfPreviouslySet('createdAt');
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // RPS Checklist Progress Subcollection (requires verified email + ownership)
+      match /rpsProgress/{courseId} {
+        allow read: if isVerifiedOwner(userId);
+        allow create: if isVerifiedOwner(userId) &&
+                         isValidRpsProgress(request.resource.data, courseId, userId);
+        allow update: if isVerifiedOwner(userId) &&
+                         isValidRpsProgress(request.resource.data, courseId, userId) &&
+                         areImmutableFieldsUnchanged(['courseId']) &&
+                         immutableIfPreviouslySet('uid') &&
+                         immutableIfPreviouslySet('createdAt');
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Quiz Attempts Subcollection (requires verified email + ownership)
+      match /quizAttempts/{attemptId} {
+        allow read: if isVerifiedOwner(userId);
+        allow create: if isVerifiedOwner(userId) &&
+                         isValidQuizAttempt(request.resource.data, userId);
+        allow update: if isVerifiedOwner(userId) &&
+                         isValidQuizAttempt(request.resource.data, userId) &&
+                         immutableIfPreviouslySet('uid') &&
+                         immutableIfPreviouslySet('createdAt') &&
+                         immutableIfPreviouslySet('submittedAt') &&
+                         immutableIfPreviouslySet('completedAt');
+        allow delete: if isVerifiedOwner(userId);
+      }
+    }
+
+    // Public Read-Only Course Catalog (seeded via Admin SDK; client writes forbidden)
+    match /courses/{courseId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Default Deny: Explicitly reject all other unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

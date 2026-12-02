@@ -1,12 +1,14 @@
 /**
  * @file coursesData.ts
  * @description Static dataset repository and TypeScript domain schemas for HappyLearn.
- * Complies with specification requirement: static data isolated in a dedicated module.
+ * Includes user profile, Firestore quiz attempt, and course catalog types.
  *
  * @author AI Assistant Collaboration
  */
 
 export type TabRoute = 'home' | 'courses' | 'quiz' | 'profile';
+
+export type AuthProviderType = 'password' | 'google.com';
 
 export interface RpsMeeting {
   minggu: number;
@@ -55,16 +57,30 @@ export interface QuizQuestion {
 }
 
 export interface StudentProfile {
+  uid?: string;
   name: string;
   studentId: string;
   username: string;
   email: string;
+  provider?: AuthProviderType;
+  emailVerified?: boolean;
+  photoURL?: string;
   institution?: string;
   major?: string;
   classGroup?: string;
   semester?: number;
   gpa?: number;
   completedCredits?: number;
+}
+
+export interface QuizAttemptRecord {
+  id: string;
+  courseId: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  passed: boolean;
+  createdAtText: string;
 }
 
 export const CATEGORIES_CATALOG: string[] = [
@@ -80,6 +96,8 @@ export const INITIAL_STUDENT_PROFILE: StudentProfile = {
   studentId: '2802458592',
   username: 'student',
   email: 'djie.wijaya@binus.ac.id',
+  provider: 'password',
+  emailVerified: false,
   institution: 'BINUS University Semarang',
   major: 'Computer Science - Hybrid Application Development',
   classGroup: 'LA95',
@@ -95,7 +113,7 @@ export const COURSES_DATABASE: CourseItem[] = [
     kode: 'COMP6923051',
     title: 'Pemrograman Mobile & Hybrid',
     judul: 'Pemrograman Mobile & Hybrid',
-    subtitle: 'Arsitektur React Native, TypeScript, Hooks, dan Navigasi Multi-Platform',
+    subtitle: 'Arsitektur React Native, TypeScript, Firebase Auth, dan Firestore',
     category: 'Pemrograman',
     kategori: 'Pemrograman',
     dosen: 'Andi Pratama, M.Kom',
@@ -107,9 +125,9 @@ export const COURSES_DATABASE: CourseItem[] = [
     statusEnrolled: true,
     tersimpan: true,
     description:
-      'Mata kuliah ini membahas perancangan aplikasi mobile lintas platform menggunakan React Native dan TypeScript (.tsx), Core Components, StyleSheet, pengelolaan state dengan Hooks, serta navigasi layar.',
+      'Mata kuliah ini membahas perancangan aplikasi mobile lintas platform menggunakan React Native dan TypeScript (.tsx), integrasi Firebase Authentication (Verify Email & Google Account), serta Cloud Firestore.',
     deskripsi:
-      'Mata kuliah ini membahas perancangan aplikasi mobile lintas platform menggunakan React Native dan TypeScript (.tsx), Core Components, StyleSheet, pengelolaan state dengan Hooks, serta navigasi layar.',
+      'Mata kuliah ini membahas perancangan aplikasi mobile lintas platform menggunakan React Native dan TypeScript (.tsx), integrasi Firebase Authentication (Verify Email & Google Account), serta Cloud Firestore.',
     rps: [
       {
         minggu: 1,
@@ -133,13 +151,13 @@ export const COURSES_DATABASE: CourseItem[] = [
       },
       {
         minggu: 5,
-        topik: 'Navigasi Antar Layar & Dynamic Data Routing',
-        capaian: 'Implementasi bottom tab bar dan seleksi item data dinamis.',
+        topik: 'Firebase Authentication: Email Verification & Google OAuth',
+        capaian: 'Mengamankan akses pengguna dengan verifikasi email dan akun Google.',
       },
       {
         minggu: 6,
-        topik: 'Layouting Adaptif, Flexbox, dan SafeAreaView',
-        capaian: 'Menyesuaikan tata letak perangkat Android dan iOS secara responsif.',
+        topik: 'Cloud Firestore Database & Security Rules',
+        capaian: 'Menyimpan profil mahasiswa, bookmark kursus, progres RPS, dan riwayat kuis.',
       },
       {
         minggu: 7,
@@ -152,8 +170,8 @@ export const COURSES_DATABASE: CourseItem[] = [
       'Pertemuan 2 - TSX, Functional Component, dan Atomic StyleSheet',
       'Pertemuan 3 - Reusable Component & Pengelolaan Props Berbasis TypeScript',
       'Pertemuan 4 - State Management Menggunakan React Hooks (useState & useEffect)',
-      'Pertemuan 5 - Navigasi Antar Layar & Dynamic Data Routing',
-      'Pertemuan 6 - Layouting Adaptif, Flexbox, dan SafeAreaView',
+      'Pertemuan 5 - Firebase Authentication: Email Verification & Google OAuth',
+      'Pertemuan 6 - Cloud Firestore Database & Security Rules',
       'Pertemuan 7 - Integrasi Modal Native, Checklist RPS, dan Evaluasi UTS',
     ],
   },
@@ -175,9 +193,9 @@ export const COURSES_DATABASE: CourseItem[] = [
     statusEnrolled: false,
     tersimpan: false,
     description:
-      'Pembahasan mendalam seputar TypeScript strict typing, asynchronous programming, pemisahan modul statis, dan arsitektur aplikasi mobile skalabel.',
+      'Pembahasan mendalam seputar TypeScript strict typing, asynchronous programming, pemisahan modul layanan backend, dan arsitektur aplikasi mobile skalabel.',
     deskripsi:
-      'Pembahasan mendalam seputar TypeScript strict typing, asynchronous programming, pemisahan modul statis, dan arsitektur aplikasi mobile skalabel.',
+      'Pembahasan mendalam seputar TypeScript strict typing, asynchronous programming, pemisahan modul layanan backend, dan arsitektur aplikasi mobile skalabel.',
     rps: [
       {
         minggu: 1,
@@ -263,7 +281,7 @@ export const COURSES_DATABASE: CourseItem[] = [
     kode: 'ISYS6169003',
     title: 'Basis Data & REST API Terdistribusi',
     judul: 'Basis Data & REST API Terdistribusi',
-    subtitle: 'Struktur Query Terindeks dan Normalisasi Data Relasional',
+    subtitle: 'Cloud Firestore NoSQL, Security Rules, dan Persistensi Data',
     category: 'Basis Data',
     kategori: 'Basis Data',
     dosen: 'Dr. Rian Hidayat',
@@ -275,36 +293,36 @@ export const COURSES_DATABASE: CourseItem[] = [
     statusEnrolled: false,
     tersimpan: false,
     description:
-      'Konsep pemisahan data statis dan dinamis, relasi tabel 1NF-3NF, transaksi ACID, serta integrasi data JSON terstruktur ke aplikasi mobile.',
+      'Konsep basis data dokumen Cloud Firestore, penulisan Security Rules berbasis token autentikasi terverifikasi, serta sinkronisasi state real-time.',
     deskripsi:
-      'Konsep pemisahan data statis dan dinamis, relasi tabel 1NF-3NF, transaksi ACID, serta integrasi data JSON terstruktur ke aplikasi mobile.',
+      'Konsep basis data dokumen Cloud Firestore, penulisan Security Rules berbasis token autentikasi terverifikasi, serta sinkronisasi state real-time.',
     rps: [
       {
         minggu: 1,
-        topik: 'Entity Relationship Diagram & Konsep Data Terpisah',
-        capaian: 'Merancang skema relasi dan normalisasi entitas akademik.',
+        topik: 'Collection, Document, dan Subcollection Firestore',
+        capaian: 'Merancang skema NoSQL terstruktur untuk data pengguna dan kursus.',
       },
       {
         minggu: 2,
-        topik: 'Query Complex Subquery & Index Optimization',
-        capaian: 'Menulis indeks efisien untuk pencarian cepat dataset perkuliahan.',
+        topik: 'Firestore Security Rules & Email Verified Claims',
+        capaian: 'Mengamankan akses data hanya untuk pemilik UID yang email-nya terverifikasi.',
       },
       {
         minggu: 3,
-        topik: 'Arsitektur RESTful JSON Endpoints',
-        capaian: 'Menyusun skema data payload JSON yang terstandarisasi.',
+        topik: 'Query Indexing & Ordering Riwayat Kuis',
+        capaian: 'Menyusun query terindeks pada subkoleksi quizAttempts.',
       },
       {
         minggu: 4,
-        topik: 'Offline Caching & AsyncStorage Mobile',
-        capaian: 'Menjamin ketersediaan data secara konsisten pada perangkat mobile.',
+        topik: 'Offline Persistence & AsyncStorage React Native',
+        capaian: 'Menjamin sesi autentikasi tetap bertahan di perangkat mobile.',
       },
     ],
     silabusList: [
-      'Pertemuan 1 - Entity Relationship Diagram & Konsep Data Terpisah',
-      'Pertemuan 2 - Query Complex Subquery & Index Optimization',
-      'Pertemuan 3 - Arsitektur RESTful JSON Endpoints',
-      'Pertemuan 4 - Offline Caching & AsyncStorage Mobile',
+      'Pertemuan 1 - Collection, Document, dan Subcollection Firestore',
+      'Pertemuan 2 - Firestore Security Rules & Email Verified Claims',
+      'Pertemuan 3 - Query Indexing & Ordering Riwayat Kuis',
+      'Pertemuan 4 - Offline Persistence & AsyncStorage React Native',
     ],
   },
 ];
@@ -362,62 +380,62 @@ export const QUIZ_QUESTION_BANK: QuizQuestion[] = [
   },
   {
     id: 103,
-    lo: 'LO 2 - Reusable Components & Props',
-    topicTag: 'Modul 3 - Reusable Components & Props',
+    lo: 'LO 2 - Firebase Authentication',
+    topicTag: 'Modul 3 - Email Verification & Google OAuth',
     question:
-      'Bagaimana cara terbaik meneruskan data dan callback onPress dari parent screen ke child component di React Native TypeScript?',
+      'Dalam Firebase Security Rules, klaim token manakah yang digunakan untuk memastikan akun email/password telah melakukan verifikasi tautan email sebelum mengakses koleksi Firestore?',
     questionText:
-      'Bagaimana cara terbaik meneruskan data dan callback onPress dari parent screen ke child component di React Native TypeScript?',
+      'Dalam Firebase Security Rules, klaim token manakah yang digunakan untuk memastikan akun email/password telah melakukan verifikasi tautan email sebelum mengakses koleksi Firestore?',
     options: [
-      { key: 'A', text: 'Melalui interface props bertipe kuat (strongly-typed props) pada pemanggilan child component.' },
-      { key: 'B', text: 'Mengubah variabel global di luar pohon komponen React.' },
-      { key: 'C', text: 'Menulis data sementara ke berkas teks lokal secara sinkron.' },
-      { key: 'D', text: 'Mengakses DOM document.getElementById seperti halaman web HTML.' },
+      { key: 'A', text: 'request.auth.token.email_verified == true' },
+      { key: 'B', text: 'request.resource.data.password != null' },
+      { key: 'C', text: 'window.localStorage.verified == true' },
+      { key: 'D', text: 'request.auth.token.anonymous == true' },
     ],
     correctAnswerKey: 'A',
     correctIndex: 0,
     explanation:
-      'Aliran data React Native bersifat searah dari parent ke child menggunakan props bertipe TypeScript sehingga mudah diprediksi dan bebas galat tipe data.',
+      'Firebase Auth menyertakan klaim boolean request.auth.token.email_verified di dalam JWT token yang terverifikasi di sisi server (true otomatis untuk Google Sign-In, dan true setelah user mengklik link verifikasi email).',
   },
   {
     id: 104,
-    lo: 'LO 3 - Arsitektur Data Terpisah',
-    topicTag: 'Modul 4 - Arsitektur Data Terpisah',
+    lo: 'LO 3 - Arsitektur Data & Layanan Terpisah',
+    topicTag: 'Modul 4 - Firebase Service Isolation',
     question:
-      'Mengapa spesifikasi teknis aplikasi hybrid menganjurkan pemisahan data statis ke dalam berkas terpisah (seperti src/data/coursesData.ts)?',
+      'Mengapa arsitektur aplikasi memisahkan konfigurasi SDK Firebase dan query Firestore ke berkas layanan terpisah (src/services/)?',
     questionText:
-      'Mengapa spesifikasi teknis aplikasi hybrid menganjurkan pemisahan data statis ke dalam berkas terpisah (seperti src/data/coursesData.ts)?',
+      'Mengapa arsitektur aplikasi memisahkan konfigurasi SDK Firebase dan query Firestore ke berkas layanan terpisah (src/services/)?',
     options: [
       {
         key: 'A',
-        text: 'Meningkatkan modularitas kode, memudahkan perawatan, dan mencegah duplikasi data statis di dalam komponen layar.',
+        text: 'Meningkatkan modularitas, menjaga konsistensi skema Firestore Security Rules, dan memudahkan pengujian komponen layar.',
       },
       { key: 'B', text: 'Memperbesar ukuran berkas agar aplikasi terlihat kompleks saat diperiksa.' },
-      { key: 'C', text: 'Karena React Native melarang string teks ditulis di komponen TSX.' },
+      { key: 'C', text: 'Karena React Native melarang pemanggilan fungsi async di berkas TSX.' },
       { key: 'D', text: 'Untuk menghapus kebutuhan package manager npm.' },
     ],
     correctAnswerKey: 'A',
     correctIndex: 0,
     explanation:
-      'Separation of concerns memisahkan data statis beserta interface TypeScript dari komponen presentasi sehingga kode lebih rapi, modular, dan mudah diuji.',
+      'Separation of concerns memisahkan layer integrasi backend Firebase (firebase.ts, authService.ts, firestoreService.ts) dari presentasi UI layar.',
   },
   {
     id: 105,
     lo: 'LO 3 - Version Control Git',
     topicTag: 'Modul 5 - Version Control Git',
     question:
-      'Perintah Git yang digunakan untuk mempublikasikan commit dari cabang lokal menuju repositori remote di GitHub adalah?',
+      'Perintah Git yang digunakan untuk mempublikasikan commit dari cabang firebase-auth lokal menuju repositori remote di GitHub adalah?',
     questionText:
-      'Perintah Git yang digunakan untuk mempublikasikan commit dari cabang lokal menuju repositori remote di GitHub adalah?',
+      'Perintah Git yang digunakan untuk mempublikasikan commit dari cabang firebase-auth lokal menuju repositori remote di GitHub adalah?',
     options: [
       { key: 'A', text: 'git checkout --track' },
-      { key: 'B', text: 'git push origin main' },
+      { key: 'B', text: 'git push -u origin firebase-auth' },
       { key: 'C', text: 'git rebase --abort' },
       { key: 'D', text: 'git reset --hard HEAD' },
     ],
     correctAnswerKey: 'B',
     correctIndex: 1,
     explanation:
-      'Perintah git push origin main mengirim seluruh commit baru di cabang main lokal ke repositori remote origin di GitHub.',
+      'Perintah git push -u origin firebase-auth mendorong cabang baru ke remote origin sekaligus mengatur upstream tracking.',
   },
 ];
