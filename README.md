@@ -2,7 +2,7 @@
 
 > **Branch:** `firebase-auth` (Integrasi Mandiri Firebase pada React Native Expo TypeScript)  
 > **Firebase Project:** `apps-hybrid` (`552655351129`)  
-> **Lokasi Database Target:** `asia-southeast2` (Jakarta)  
+> **Database Cloud Firestore:** `(default)` (`FIRESTORE_NATIVE`, `STANDARD`, location `nam5`)  
 > **Teknologi:** React Native `0.88.1` + Expo SDK `58` + TypeScript (`.tsx`/`.ts`) + Firebase SDK `v13`
 
 ---
@@ -53,9 +53,8 @@
    Buka tautan berikut dengan akun Google proyek `apps-hybrid`, lalu klik **Enable**:
    https://console.developers.google.com/apis/api/firestore.googleapis.com/overview?project=apps-hybrid
 
-   Setelah aktif, buat database di region `asia-southeast2` (Jakarta) dan deploy aturan keamanan:
+   Setelah aktif, database `(default)` otomatis ter-deploy bersama aturan keamanan dan auth:
    ```bash
-   npx -y firebase-tools@latest firestore:databases:create --project apps-hybrid --location="asia-southeast2"
    npx -y firebase-tools@latest deploy --only firestore,auth --project apps-hybrid
    ```
 

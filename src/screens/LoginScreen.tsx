@@ -274,7 +274,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           <View style={s.infoFoot}>
-            <Text style={s.infoFootTxt}>Firebase Project: apps-hybrid (asia-southeast2)</Text>
+            <Text style={s.infoFootTxt}>Firebase Project: apps-hybrid ((default) Firestore)</Text>
             <Text style={s.infoFootSub}>Email Verification + Google OAuth + Cloud Firestore</Text>
           </View>
         </View>

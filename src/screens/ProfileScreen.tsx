@@ -171,7 +171,7 @@ export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
             {isFirebaseExpanded ? 'Tutup Detail' : 'Lihat Detail'}
           </Text>
         </View>
-        <Text style={styles.stitchTitle}>Project apps-hybrid (asia-southeast2)</Text>
+        <Text style={styles.stitchTitle}>Project apps-hybrid ((default) Firestore)</Text>
         <Text style={styles.stitchDesc}>
           Terhubung dengan Firebase Authentication (Verify Email & Google Sign-In) serta Cloud
           Firestore Database dengan aturan keamanan token email_verified.
