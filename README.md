@@ -15,7 +15,7 @@
    - Persistensi sesi React Native memakai `initializeAuth` + `getReactNativePersistence(AsyncStorage)` ([`src/services/firebase.ts`](src/services/firebase.ts)).
 
 2. **Firebase Authentication — Google Account Sign-In (`Google OAuth 2.0`):**
-   - Login Google Account diimplementasikan menggunakan `expo-auth-session/providers/google` (`Google.useIdTokenAuthRequest`) dan `GoogleAuthProvider.credential(idToken)` ([`src/screens/LoginScreen.tsx`](src/screens/LoginScreen.tsx)).
+   - Login Google Account diimplementasikan menggunakan `expo-auth-session/providers/google` (`Google.useIdTokenAuthRequest`) + `GoogleAuthProvider.credential(idToken)` untuk native mobile ([`src/screens/LoginScreen.tsx`](src/screens/LoginScreen.tsx)) serta `signInWithPopup` + `GoogleAuthProvider` (`signInWithGoogleWebPopup`) pada runtime Web (`Platform.OS === 'web'`).
    - Menggunakan Web OAuth Client ID dari `google-services.json` proyek `apps-hybrid` serta custom URI scheme `happylearn://` pada [`app.json`](app.json).
 
 3. **Cloud Firestore Database & Security Rules:**
@@ -25,6 +25,22 @@
      - `users/{uid}/rpsProgress/{courseId}`: progres checklist pertemuan mingguan RPS (`W1`–`W7`).
      - `users/{uid}/quizAttempts/{attemptId}`: riwayat skor kuis formatif.
    - Aturan keamanan [`firestore.rules`](firestore.rules) mewajibkan kepemilikan `request.auth.uid == userId` serta token terverifikasi `request.auth.token.email_verified == true` untuk mengakses subkoleksi pengguna.
+
+---
+
+## Video Demo Integrasi (Google Drive)
+
+Rekaman langkah integrasi lengkap (dari instalasi SDK Firebase, pengambilan `firebaseConfig` & Web Client ID, implementasi kode + `firestore.rules`, pemeriksaan `tsc`, hingga pengujian langsung Verifikasi Email & Google Sign-In serta audit Firebase Console) tersedia pada tautan berikut:
+
+- **Tautan Video (Google Drive):** https://drive.google.com/file/d/1faO-dP5rceB5aG9IiHBHs6YI53pLa17n/view?usp=drivesdk
+- **Spesifikasi:** `1920x1080`, `30 fps`, durasi `156.6 detik` (`02:36`), narasi Bahasa Indonesia, disunting secara terprogram menggunakan HyperFrames.
+- **Alur Demo di Video:**
+  1. Instalasi `firebase`, `expo-auth-session`, `expo-crypto`, `expo-web-browser`, dan paket pendukung di VS Code Terminal.
+  2. Pengambilan `firebaseConfig` & Google Web SDK Client ID dari Firebase Console (`apps-hybrid`).
+  3. Penulisan konfigurasi `app.json`, `src/services/firebase.ts`, `authService.ts`, `firestoreService.ts`, layar `VerifyEmailScreen.tsx`, `LoginScreen.tsx`, serta `firestore.rules`.
+  4. Validasi tipe `npx tsc --noEmit` (0 error) dan menjalankan `npx expo start` pada Expo Web (`localhost:8081`).
+  5. Uji registrasi Email/Password (`warindonesian9+test@gmail.com`) yang otomatis masuk ke layar `VerifyEmailScreen` hingga verifikasi email.
+  6. Uji Google Sign-In (`warindonesian9@gmail.com`) hingga status `Verified`, tampilan profil, serta verifikasi dokumen `users/{uid}` di Firebase Console.
 
 ---
 
@@ -63,4 +79,4 @@
    npx tsc --noEmit
    npx expo start
    ```
-   Tekan `a` untuk membuka di Android Emulator atau scan QR Code lewat **Expo Go**.
+   Tekan `w` untuk membuka di **Expo Web** (`http://localhost:8081`), tekan `a` untuk membuka di Android Emulator, atau scan QR Code lewat **Expo Go**.

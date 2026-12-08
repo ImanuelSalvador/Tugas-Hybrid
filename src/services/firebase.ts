@@ -4,8 +4,10 @@
  * Configures Firebase Auth with AsyncStorage persistence and Cloud Firestore.
  */
 
+import { Platform } from 'react-native';
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { initializeAuth, getAuth, getReactNativePersistence, type Auth } from 'firebase/auth';
+import * as firebaseAuth from 'firebase/auth';
+import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -34,12 +36,18 @@ export const GOOGLE_ANDROID_CLIENT_ID =
 const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 let authInstance: Auth;
-try {
-  authInstance = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
-} catch {
+if (Platform.OS === 'web') {
   authInstance = getAuth(app);
+} else {
+  try {
+    const getRNPersistence = (firebaseAuth as Record<string, any>).getReactNativePersistence;
+    authInstance =
+      typeof getRNPersistence === 'function'
+        ? initializeAuth(app, { persistence: getRNPersistence(AsyncStorage) })
+        : getAuth(app);
+  } catch {
+    authInstance = getAuth(app);
+  }
 }
 
 const firestoreDatabaseId = process.env.EXPO_PUBLIC_FIRESTORE_DATABASE_ID;

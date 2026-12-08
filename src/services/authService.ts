@@ -7,6 +7,7 @@
  * 4. Automatic Firestore user profile synchronization (`users/{uid}`)
  */
 
+import * as firebaseAuth from 'firebase/auth';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -15,7 +16,9 @@ import {
   GoogleAuthProvider,
   updateProfile,
   signOut,
+  type Auth,
   type User,
+  type UserCredential,
 } from 'firebase/auth';
 import { auth } from './firebase';
 import { upsertUserProfileDocument } from './firestoreService';
@@ -110,6 +113,23 @@ export async function loginWithEmailPassword(email: string, password: string): P
 export async function signInWithGoogleIdToken(idToken: string): Promise<User> {
   const googleCredential = GoogleAuthProvider.credential(idToken);
   const credential = await signInWithCredential(auth, googleCredential);
+  const user = credential.user;
+
+  const profile = toStudentProfile(user, { provider: 'google.com' });
+  await upsertUserProfileDocument(profile, false).catch(() => undefined);
+  return user;
+}
+
+export async function signInWithGoogleWebPopup(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const popupSignIn = (firebaseAuth as Record<string, unknown>).signInWithPopup as
+    | ((a: Auth, p: GoogleAuthProvider) => Promise<UserCredential>)
+    | undefined;
+  if (typeof popupSignIn !== 'function') {
+    throw new Error('Google Sign-In popup hanya tersedia di browser web.');
+  }
+  const credential = await popupSignIn(auth, provider);
   const user = credential.user;
 
   const profile = toStudentProfile(user, { provider: 'google.com' });

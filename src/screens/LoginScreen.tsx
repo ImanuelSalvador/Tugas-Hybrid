@@ -19,6 +19,7 @@ import {
   loginWithEmailPassword,
   registerWithEmailVerification,
   signInWithGoogleIdToken,
+  signInWithGoogleWebPopup,
   mapAuthErrorMessage,
 } from '../services/authService';
 
@@ -104,6 +105,17 @@ export default function LoginScreen() {
   async function handleGoogleLogin() {
     setErr('');
     setInfo('');
+    if (Platform.OS === 'web') {
+      setGoogleLoading(true);
+      try {
+        await signInWithGoogleWebPopup();
+      } catch (e) {
+        setErr(mapAuthErrorMessage(e));
+      } finally {
+        setGoogleLoading(false);
+      }
+      return;
+    }
     if (!request) {
       setErr('Konfigurasi Google OAuth sedang dimuat. Silakan coba sesaat lagi.');
       return;
