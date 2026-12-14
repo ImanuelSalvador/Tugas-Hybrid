@@ -20,6 +20,11 @@ interface HomeScreenProps {
   onPilihMatkul?: (course: CourseItem) => void;
 }
 
+/**
+ * Layar Beranda utama mahasiswa setelah lolos verifikasi Firebase Auth.
+ * Menampilkan sapaan pengguna terautentikasi, pencarian & filter mata kuliah, kartu matkul utama,
+ * serta sinkronisasi bookmark mata kuliah ke subkoleksi `users/{uid}/bookmarks` di Cloud Firestore.
+ */
 export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScreenProps) {
   const [courses, setCourses] = useState<CourseItem[]>(COURSES_DATABASE);
   const [q, setQ] = useState('');
@@ -28,6 +33,8 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
   const [pesan, setPesan] = useState('');
 
   useEffect(() => {
+    // Guard penting: subkoleksi `bookmarks` diproteksi `isVerifiedOwner` pada `firestore.rules`.
+    // Tidak memanggil Firestore jika UID belum ada atau email belum terverifikasi untuk menghindari error `PERMISSION_DENIED`.
     if (!user.uid || !user.emailVerified) return;
     fetchUserBookmarkIds(user.uid)
       .then((savedIds) => {
@@ -39,6 +46,10 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
       .catch(() => undefined);
   }, [user.uid, user.emailVerified]);
 
+  /**
+   * Memperbarui status bookmark secara *optimistic UI* (state React langsung berubah sebelum respons server selesai)
+   * lalu menyinkronkan penambahan atau penghapusan dokumen ke Cloud Firestore secara asinkron.
+   */
   async function toggleSimpan(id: string) {
     const target = courses.find((c) => c.id === id);
     if (!target) return;
@@ -59,6 +70,7 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
     if (onNavigate) onNavigate('courses');
   }
 
+  // Penyaringan gabungan: pencocokan teks pencarian (judul/dosen/kode) sekaligus kategori terpilih.
   const listFiltered = courses.filter((item) => {
     const qLower = q.toLowerCase();
     const qCocok =
@@ -71,6 +83,7 @@ export default function HomeScreen({ user, onNavigate, onPilihMatkul }: HomeScre
   });
 
   const matkulUtama = courses[0];
+  // Mengambil maksimal 2 huruf inisial nama depan sebagai fallback avatar saat `photoURL` kosong.
   const initials = (user.name || 'FD')
     .split(' ')
     .filter(Boolean)

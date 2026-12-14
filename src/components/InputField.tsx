@@ -13,6 +13,10 @@ interface InputFieldProps {
   rightBtn?: ReactNode;
 }
 
+/**
+ * Komponen input teks reusable dengan status visual fokus (`boxFokus`), validasi error (`boxErr`),
+ * ikon sebelah kiri opsional, serta tombol aksi sebelah kanan (mis. toggle lihat password).
+ */
 export default function InputField({
   label,
   val,
@@ -42,6 +46,7 @@ export default function InputField({
           secureTextEntry={secureTextEntry}
           onFocus={() => setFokus(true)}
           onBlur={() => setFokus(false)}
+          // Nonaktifkan kapitalisasi otomatis keyboard mobile agar email & password tidak berubah huruf besarnya
           autoCapitalize="none"
           style={s.inp}
         />

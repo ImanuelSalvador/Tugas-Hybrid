@@ -8,7 +8,12 @@ interface CourseCardProps {
   onSimpan?: (id: string) => void;
 }
 
+/**
+ * Kartu item mata kuliah reusable yang menampilkan kategori, SKS, nama dosen, progres belajar,
+ * serta tombol bookmark cepat yang terhubung dengan Cloud Firestore.
+ */
 export default function CourseCard({ c, onPilih, onSimpan }: CourseCardProps) {
+  // Mengambil 2 inisial huruf pertama nama dosen untuk badge avatar mini.
   const inisial = (c.dosen || 'Dosen')
     .split(' ')
     .map((w) => w[0])
@@ -24,6 +29,7 @@ export default function CourseCard({ c, onPilih, onSimpan }: CourseCardProps) {
     >
       <View style={s.topRow}>
         <View style={s.badgeKat}>
+          {/* Fallback dwibahasa (`kategori || category`) menjaga kompatibilitas antara katalog lokal & skema Firestore */}
           <Text style={s.badgeTxt}>{c.kategori || c.category || 'Kuliah'}</Text>
         </View>
         <View style={s.badgeSks}>

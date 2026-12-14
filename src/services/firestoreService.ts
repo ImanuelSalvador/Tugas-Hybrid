@@ -1,10 +1,11 @@
 /**
  * @file firestoreService.ts
- * @description Cloud Firestore data access layer strictly aligned with firestore.rules schemas:
- * - users/{userId}
- * - users/{userId}/bookmarks/{courseId}
- * - users/{userId}/rpsProgress/{courseId}
- * - users/{userId}/quizAttempts/{attemptId}
+ * @description Lapisan akses data Cloud Firestore yang seluruh field dan strukturnya
+ * dirancang presisi mengikuti aturan validasi skema pada `firestore.rules`:
+ * - `users/{userId}`
+ * - `users/{userId}/bookmarks/{courseId}`
+ * - `users/{userId}/rpsProgress/{courseId}`
+ * - `users/{userId}/quizAttempts/{attemptId}`
  */
 
 import {
@@ -23,6 +24,15 @@ import {
 import { db } from './firebase';
 import type { QuizAttemptRecord, StudentProfile } from '../data/coursesData';
 
+/**
+ * Membuat atau memperbarui dokumen profil mahasiswa di `users/{uid}`.
+ * PENTING (Non-obvious):
+ * 1. Mengapa harus `getDoc(userRef)` lebih dulu sebelum `setDoc`? Karena `firestore.rules` menegakkan
+ *    `immutableIfPreviouslySet('createdAt')` sehingga update ulang tidak boleh mengubah/menghapus
+ *    timestamp `createdAt` lama. Dengan membaca dokumen yang ada, `prev.createdAt` bisa dipertahankan utuh.
+ * 2. Pada login ulang (`!isNewRegistration`), data akademik existing (`prev.name`, `prev.studentId`, dll.)
+ *    dipertahankan sebagai prioritas agar tidak tertimpa nilai default fallback.
+ */
 export async function upsertUserProfileDocument(
   profile: StudentProfile,
   isNewRegistration: boolean
@@ -71,12 +81,14 @@ export async function upsertUserProfileDocument(
     semester: prev.semester ?? profile.semester ?? 4,
     gpa: prev.gpa ?? profile.gpa ?? 3.85,
     completedCredits: prev.completedCredits ?? profile.completedCredits ?? 72,
+    // Sertakan kembali `createdAt` lama bila ada agar lolos validasi `immutableIfPreviouslySet('createdAt')`
     ...(prev.createdAt ? { createdAt: prev.createdAt } : {}),
     updatedAt: serverTimestamp(),
     lastLoginAt: serverTimestamp(),
   });
 }
 
+/** Mengambil dokumen profil mahasiswa dari Firestore `users/{uid}` untuk menghidrasi UI setelah login. */
 export async function fetchUserProfileFromFirestore(uid: string): Promise<StudentProfile | null> {
   const userRef = doc(db, 'users', uid);
   const snap = await getDoc(userRef);
@@ -100,6 +112,7 @@ export async function fetchUserProfileFromFirestore(uid: string): Promise<Studen
   };
 }
 
+/** Mengambil seluruh ID mata kuliah yang di-bookmark oleh pengguna dalam bentuk `Set<string>` agar lookup O(1). */
 export async function fetchUserBookmarkIds(uid: string): Promise<Set<string>> {
   const colRef = collection(db, 'users', uid, 'bookmarks');
   const snap = await getDocs(colRef);
@@ -108,6 +121,11 @@ export async function fetchUserBookmarkIds(uid: string): Promise<Set<string>> {
   return ids;
 }
 
+/**
+ * Menyimpan atau menghapus bookmark mata kuliah pada `users/{uid}/bookmarks/{courseId}`.
+ * Jika `isSaved === false`, dokumen langsung dihapus dengan `deleteDoc`. Jika disimpan, seluruh field
+ * mematuhi whitelist `hasOnlyAllowedFields` di `firestore.rules` dan mempertahankan `prevCreatedAt`.
+ */
 export async function setCourseBookmarkInFirestore(
   uid: string,
   course: { id: string; title: string; code: string; category: string },
@@ -136,6 +154,10 @@ export async function setCourseBookmarkInFirestore(
   });
 }
 
+/**
+ * Memuat progres checklist mingguan RPS dari `users/{uid}/rpsProgress/{courseId}`
+ * dan mengonversi key string Firestore (`"1"`, `"2"`) kembali menjadi key angka (`1`, `2`) untuk state React.
+ */
 export async function fetchRpsProgressFromFirestore(
   uid: string,
   courseId: string
@@ -154,6 +176,11 @@ export async function fetchRpsProgressFromFirestore(
   return converted;
 }
 
+/**
+ * Menyimpan progres checklist RPS ke Firestore.
+ * Key minggu diubah ke string (`String(k)`) karena Firestore Map mensyaratkan key bertipe string,
+ * sekaligus menyimpan array `completedWeeks` dan persentase kelulusan `progressPercent` (0..100).
+ */
 export async function saveRpsProgressToFirestore(
   uid: string,
   courseId: string,
@@ -186,6 +213,10 @@ export async function saveRpsProgressToFirestore(
   });
 }
 
+/**
+ * Menambahkan dokumen riwayat pengerjaan kuis baru ke subkoleksi `users/{uid}/quizAttempts` via `addDoc`.
+ * Menyertakan durasi pengerjaan (`300 - remainingSeconds`) dan status kelulusan minimal KKM `>= 70`.
+ */
 export async function saveQuizAttemptToFirestore(
   uid: string,
   payload: {
@@ -215,6 +246,10 @@ export async function saveQuizAttemptToFirestore(
   });
 }
 
+/**
+ * Mengambil maksimal 5 riwayat skor kuis terbaru yang diurutkan menurun berdasarkan waktu submit (`createdAt`).
+ * Mengonversi objek `Timestamp` Firestore menjadi format tanggal lokal Indonesia (`toLocaleString('id-ID')`).
+ */
 export async function fetchQuizAttemptsFromFirestore(uid: string): Promise<QuizAttemptRecord[]> {
   const colRef = collection(db, 'users', uid, 'quizAttempts');
   const q = query(colRef, orderBy('createdAt', 'desc'), limit(5));

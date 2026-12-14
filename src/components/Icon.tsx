@@ -36,6 +36,7 @@ export type IconName =
 
 type IoniconGlyph = ComponentProps<typeof Ionicons>['name'];
 
+// Peta terpusat yang menghubungkan nama ikon internal aplikasi ke glyph resmi `@expo/vector-icons/Ionicons`.
 const ICON_MAP: Record<IconName, IoniconGlyph> = {
   home: 'home-outline',
   courses: 'book-outline',

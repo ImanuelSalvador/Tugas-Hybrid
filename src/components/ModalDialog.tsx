@@ -30,6 +30,7 @@ export default function ModalDialog({
       animationType="fade"
       onRequestClose={onClose}
     >
+      {/* Lapisan overlay penuh: mengetuk area gelap di luar kartu otomatis memanggil `onClose` */}
       <View style={styles.backdropOverlay}>
         <TouchableOpacity
           activeOpacity={1}
@@ -48,6 +49,7 @@ export default function ModalDialog({
             </TouchableOpacity>
           </View>
 
+          {/* Konten silabus berada dalam ScrollView agar aman diakses di layar ponsel berukuran kecil */}
           <ScrollView style={styles.dialogBody} showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>

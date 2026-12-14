@@ -23,11 +23,13 @@ export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
   const [activeMetricDetail, setActiveMetricDetail] = useState<string | null>(null);
   const [isFirebaseExpanded, setIsFirebaseExpanded] = useState(true);
 
+  // Menggabungkan data default mahasiswa dengan profil dinamis hasil autentikasi Firebase / Firestore.
   const profileRecord: StudentProfile = {
     ...INITIAL_STUDENT_PROFILE,
     ...(user || {}),
   };
 
+  // Fallback inisial 2 huruf apabila pengguna login lewat Email/Password (yang tidak memiliki `photoURL`).
   const initials = (profileRecord.name || 'FD')
     .split(' ')
     .filter(Boolean)
@@ -42,6 +44,7 @@ export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
       contentContainerStyle={styles.contentPad}
       showsVerticalScrollIndicator={false}
     >
+      {/* Kartu Header Profil: menampilkan foto profil Google Sign-In (`photoURL`) bila ada, atau lingkaran inisial */}
       <View style={styles.profileCard}>
         {profileRecord.photoURL ? (
           <Image source={{ uri: profileRecord.photoURL }} style={styles.avatarPhoto} />

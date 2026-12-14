@@ -1,81 +1,84 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model
+// Model Data yang Diasumsikan (Assumed Data Model)
 // ===============================================================
 //
-// This security rules file assumes the following data structures:
+// File Firestore Security Rules ini mengasumsikan struktur data berikut.
+// Setiap dokumen divalidasi secara ketat (whitelist field, tipe data CEL,
+// batas panjang/ukuran, serta konsistensi kepemilikan UID).
 //
 // Collection: users
-// Document ID: {userId} (Firebase Auth UID)
+// Document ID: {userId} (harus sama dengan Firebase Auth UID)
 // Fields:
-//   - uid: string (required, immutable, must equal {userId}) - Firebase Auth UID
-//   - email: string (required, valid email <= 254 chars) - User email address (PII)
-//   - name: string (required, 1..120 chars) - Display/full name
-//   - provider: string (required, 'password' | 'google.com') - Auth provider ID
-//   - emailVerified: bool (optional) - Client-synced verification flag (never trusted for authz)
-//   - photoURL: string | null (optional, <= 2048 chars, http/https URL or empty) - Avatar URL
-//   - studentId: string (optional, 0..40 chars) - Student NIM
-//   - username: string (optional, 0..60 chars) - Student username
-//   - institution: string (optional, 0..120 chars) - Institution name
-//   - major: string (optional, 0..120 chars) - Study program / major
-//   - classGroup: string (optional, 0..40 chars) - Class code
-//   - semester: int (optional, 1..20) - Current semester
-//   - gpa: number (optional, 0..4) - Cumulative GPA
-//   - completedCredits: int (optional, 0..300) - Completed SKS credits
-//   - createdAt: timestamp (optional, immutable once set) - Profile creation time
-//   - updatedAt: timestamp (optional) - Last profile update time
-//   - lastLoginAt: timestamp (optional) - Last sign-in time
+//   - uid: string (wajib, immutable, harus sama dengan {userId}) - Firebase Auth UID
+//   - email: string (wajib, format email valid <= 254 karakter) - Alamat email pengguna (PII / data sensitif)
+//   - name: string (wajib, 1..120 karakter) - Nama lengkap / tampilan pengguna
+//   - provider: string (wajib, 'password' | 'google.com') - ID provider autentikasi
+//   - emailVerified: bool (opsional) - Flag sinkronisasi dari client untuk tampilan UI saja (TIDAK pernah dipercaya untuk otorisasi/authz)
+//   - photoURL: string | null (opsional, <= 2048 karakter, URL http/https atau string kosong) - URL foto profil
+//   - studentId: string (opsional, 0..40 karakter) - NIM mahasiswa
+//   - username: string (opsional, 0..60 karakter) - Username mahasiswa
+//   - institution: string (opsional, 0..120 karakter) - Nama institusi/kampus
+//   - major: string (opsional, 0..120 karakter) - Program studi / jurusan
+//   - classGroup: string (opsional, 0..40 karakter) - Kode kelas
+//   - semester: int (opsional, 1..20) - Semester aktif saat ini
+//   - gpa: number (opsional, 0..4) - Indeks Prestasi Kumulatif (IPK)
+//   - completedCredits: int (opsional, 0..300) - Total SKS yang telah diselesaikan
+//   - createdAt: timestamp (opsional, immutable setelah pernah diset) - Waktu pembuatan profil
+//   - updatedAt: timestamp (opsional) - Waktu pembaruan profil terakhir
+//   - lastLoginAt: timestamp (opsional) - Waktu login terakhir
 //
 // Subcollection: users/{userId}/bookmarks
 // Document ID: {courseId}
 // Fields:
-//   - courseId: string (required, immutable, must equal {courseId}, 1..100 chars)
-//   - uid: string (optional, immutable, must equal {userId})
-//   - bookmarked: bool (optional)
-//   - tersimpan: bool (optional)
-//   - saved: bool (optional)
-//   - title: string (optional, 0..200 chars)
-//   - code: string (optional, 0..50 chars)
-//   - category: string (optional, 0..60 chars)
-//   - createdAt: timestamp (optional, immutable once set)
-//   - updatedAt: timestamp (optional)
+//   - courseId: string (wajib, immutable, harus sama dengan {courseId}, 1..100 karakter)
+//   - uid: string (opsional, immutable setelah diset, harus sama dengan {userId})
+//   - bookmarked: bool (opsional)
+//   - tersimpan: bool (opsional)
+//   - saved: bool (opsional)
+//   - title: string (opsional, 0..200 karakter)
+//   - code: string (opsional, 0..50 karakter)
+//   - category: string (opsional, 0..60 karakter)
+//   - createdAt: timestamp (opsional, immutable setelah pernah diset)
+//   - updatedAt: timestamp (opsional)
 //
 // Subcollection: users/{userId}/rpsProgress
 // Document ID: {courseId}
 // Fields:
-//   - courseId: string (required, immutable, must equal {courseId}, 1..100 chars)
-//   - uid: string (optional, immutable, must equal {userId})
-//   - checkedWeeks: map (optional, <= 30 entries) - Week number -> bool completion map
-//   - completedWeeks: list (optional, <= 30 items) - List of completed week numbers
-//   - progressPercent: number (optional, 0..100)
-//   - progresPercent: number (optional, 0..100)
-//   - createdAt: timestamp (optional, immutable once set)
-//   - updatedAt: timestamp (optional)
+//   - courseId: string (wajib, immutable, harus sama dengan {courseId}, 1..100 karakter)
+//   - uid: string (opsional, immutable setelah diset, harus sama dengan {userId})
+//   - checkedWeeks: map (opsional, <= 30 entri) - Peta nomor minggu -> status selesai (bool)
+//   - completedWeeks: list (opsional, <= 30 item) - Daftar nomor minggu yang sudah selesai
+//   - progressPercent: number (opsional, 0..100)
+//   - progresPercent: number (opsional, 0..100) - Kompatibilitas key lama (legacy typo)
+//   - createdAt: timestamp (opsional, immutable setelah pernah diset)
+//   - updatedAt: timestamp (opsional)
 //
 // Subcollection: users/{userId}/quizAttempts
 // Document ID: {attemptId}
 // Fields:
-//   - uid: string (optional, immutable, must equal {userId})
-//   - courseId: string (optional, 1..100 chars)
-//   - score: number (required if percentage absent, 0..100)
-//   - percentage: number (required if score absent, 0..100)
-//   - correctCount: int (optional, 0..100)
-//   - correctTotal: int (optional, 0..100)
-//   - totalQuestions: int (optional, 1..100)
-//   - answeredCount: int (optional, 0..100)
-//   - passed: bool (optional)
-//   - answers: map | list (optional, <= 100 entries)
-//   - durationSeconds: number (optional, 0..7200)
-//   - remainingSeconds: number (optional, 0..7200)
-//   - createdAt: timestamp (optional, immutable once set)
-//   - submittedAt: timestamp (optional, immutable once set)
-//   - completedAt: timestamp (optional, immutable once set)
-//   - updatedAt: timestamp (optional)
+//   - uid: string (opsional, immutable setelah diset, harus sama dengan {userId})
+//   - courseId: string (opsional, 1..100 karakter)
+//   - score: number (wajib jika percentage tidak ada, 0..100)
+//   - percentage: number (wajib jika score tidak ada, 0..100)
+//   - correctCount: int (opsional, 0..100)
+//   - correctTotal: int (opsional, 0..100)
+//   - totalQuestions: int (opsional, 1..100)
+//   - answeredCount: int (opsional, 0..100)
+//   - passed: bool (opsional)
+//   - answers: map | list (opsional, <= 100 entri)
+//   - durationSeconds: number (opsional, 0..7200)
+//   - remainingSeconds: number (opsional, 0..7200)
+//   - createdAt: timestamp (opsional, immutable setelah pernah diset)
+//   - submittedAt: timestamp (opsional, immutable setelah pernah diset)
+//   - completedAt: timestamp (opsional, immutable setelah pernah diset)
+//   - updatedAt: timestamp (opsional)
 //
 // Collection: courses
 // Document ID: {courseId}
-// Public read-only course catalog (writes forbidden from client; seeded via Admin SDK).
+// Katalog mata kuliah bersifat public read-only (write dari client dilarang total;
+// seeding/pembaruan data hanya dilakukan melalui Admin SDK di sisi server).
 //
 // ===============================================================
 
@@ -83,52 +86,64 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Helper Functions
+    // Fungsi Bantuan (Helper Functions)
     // ===============================================================
 
-    // Check if the request has an authenticated Firebase Auth user
+    // Memastikan request berasal dari pengguna yang sudah login di Firebase Auth
+    // (token autentikasi tidak null).
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Check if the authenticated user owns the target userId path
+    // Memastikan pengguna yang login adalah pemilik sah dari path {userId}.
+    // Ini mengisolasi data antar pengguna sehingga user A tidak bisa membaca/menulis data user B.
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Check if the authenticated user's email is verified in their Auth token
+    // Memastikan email pengguna sudah terverifikasi melalui Auth JWT claim.
+    // PENTING (Desain Keamanan): Kita memeriksa `request.auth.token.email_verified == true`
+    // yang merupakan JWT claim bertanda tangan kriptografis dari server Firebase Auth,
+    // BUKAN field `resource.data.emailVerified` yang tersimpan di Firestore.
+    // Alasannya: field di Firestore disinkronkan oleh client dan berpotensi dimanipulasi
+    // atau tidak sinkron, sedangkan `request.auth.token` tidak bisa dipalsukan oleh client.
     function isEmailVerified() {
       return isAuthenticated() && request.auth.token.email_verified == true;
     }
 
-    // Require both path ownership and a verified email claim
+    // Menggabungkan cek kepemilikan path (isOwner) DAN verifikasi email (isEmailVerified).
+    // Digunakan untuk melindungi subcollection fitur utama agar hanya akun terverifikasi yang dapat mengaksesnya.
     function isVerifiedOwner(userId) {
       return isOwner(userId) && isEmailVerified();
     }
 
-    // Validate required fields exist
+    // Memastikan seluruh field wajib (required fields) tersedia di payload request.
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
     }
 
-    // Enforce strict schema with no extraneous fields
+    // Menerapkan strict schema whitelist: menolak payload jika ada field tambahan yang tidak terdaftar.
+    // Mencegah mass-assignment attack atau penyisipan field liar (misal role/isAdmin palsu).
     function hasOnlyAllowedFields(fields) {
       return request.resource.data.keys().hasOnly(fields);
     }
 
-    // Prevent modification of immutable fields on update
+    // Mencegah perubahan nilai pada field yang bersifat immutable (seperti uid atau courseId) saat operasi update.
+    // `diff(resource.data).affectedKeys()` hanya memeriksa key yang berubah/ditambah/dihapus.
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    // Validate string length bounds
+    // Memvalidasi field wajib bertipe string dengan batas panjang minimal & maksimal
+    // untuk mencegah input kosong maupun payload raksasa (DoS / pembengkakan dokumen).
     function validStringLength(field, minLen, maxLen) {
       return request.resource.data[field] is string &&
              request.resource.data[field].size() >= minLen &&
              request.resource.data[field].size() <= maxLen;
     }
 
-    // Validate optional string field if present
+    // Memvalidasi field string opsional: boleh tidak ada di dokumen, tetapi jika ada
+    // wajib bertipe string dan memenuhi batas panjang minLen..maxLen.
     function isValidOptionalString(field, minLen, maxLen) {
       return !(field in request.resource.data) ||
              (request.resource.data[field] is string &&
@@ -136,19 +151,20 @@ service cloud.firestore {
               request.resource.data[field].size() <= maxLen);
     }
 
-    // Validate optional bool field if present
+    // Memvalidasi field boolean opsional: jika ada, harus bertipe bool (bukan string/int).
     function isValidOptionalBool(field) {
       return !(field in request.resource.data) ||
              request.resource.data[field] is bool;
     }
 
-    // Validate optional timestamp field if present
+    // Memvalidasi field timestamp opsional: jika ada, harus bertipe Firestore timestamp.
     function isValidOptionalTimestamp(field) {
       return !(field in request.resource.data) ||
              request.resource.data[field] is timestamp;
     }
 
-    // Validate optional int within inclusive bounds
+    // Memvalidasi field integer opsional berada dalam rentang inklusif [minVal, maxVal].
+    // Menggunakan `is int` secara ketat agar nilai float/desimal ditolak (mis. semester atau SKS).
     function isValidOptionalIntRange(field, minVal, maxVal) {
       return !(field in request.resource.data) ||
              (request.resource.data[field] is int &&
@@ -156,7 +172,8 @@ service cloud.firestore {
               request.resource.data[field] <= maxVal);
     }
 
-    // Validate optional number (int or float) within inclusive bounds
+    // Memvalidasi field numerik opsional (`is number` menerima int maupun float) dalam rentang [minVal, maxVal].
+    // Cocok untuk skor, persentase progres, durasi, dan IPK (GPA).
     function isValidOptionalNumberRange(field, minVal, maxVal) {
       return !(field in request.resource.data) ||
              (request.resource.data[field] is number &&
@@ -164,14 +181,16 @@ service cloud.firestore {
               request.resource.data[field] <= maxVal);
     }
 
-    // Validate URL format (http:// or https://)
+    // Memvalidasi format URL agar hanya menerima protokol http:// atau https:// (maks 2048 karakter).
+    // Mencegah injeksi skema berbahaya seperti `javascript:` atau `data:` URI (mitigasi XSS).
     function isValidUrl(url) {
       return url is string &&
              url.size() <= 2048 &&
              (url.matches("^https://.*") || url.matches("^http://.*"));
     }
 
-    // Validate optional photoURL (absent, null, empty string, or valid http/https URL)
+    // Memvalidasi field opsional photoURL: boleh tidak ada, bernilai null, string kosong ''
+    // (mis. saat user menghapus avatar), atau URL http/https yang valid.
     function isValidOptionalPhotoUrl(data) {
       return !('photoURL' in data) ||
              data.photoURL == null ||
@@ -179,7 +198,10 @@ service cloud.firestore {
               (data.photoURL == '' || isValidUrl(data.photoURL)));
     }
 
-    // Validate email format and length
+    // Memvalidasi format dan panjang email (3..254 karakter sesuai batas RFC email).
+    // Catatan khusus regex: karakter `+` sengaja diizinkan pada local-part (`[a-zA-Z0-9._%+-]+`)
+    // untuk mendukung email plus-addressing (seperti `warindonesian9+test@gmail.com` pada
+    // skenario pengujian Gmail maupun penggunaan filter alias di dunia nyata).
     function isValidEmail(email) {
       return email is string &&
              email.size() >= 3 &&
@@ -187,13 +209,20 @@ service cloud.firestore {
              email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
-    // Validate optional uid field matches the owning userId
+    // Memvalidasi field opsional uid di dalam dokumen subcollection: jika dikirim oleh client,
+    // nilainya wajib bertipe string dan harus sama dengan {userId} di path agar tidak terjadi spoofing UID.
     function isValidOptionalUid(data, userId) {
       return !('uid' in data) ||
              (data.uid is string && data.uid == userId);
     }
 
-    // Protect an optional creation timestamp from modification once set
+    // Melindungi timestamp pembuatan (seperti createdAt) agar tidak diubah setelah pernah diset.
+    // PENTING (Mengapa tidak langsung melarang penulisan `createdAt` pada update?):
+    // Client menggunakan pola idempotent `setDoc(..., { merge: true })` yang sering kali tetap
+    // menyertakan field `createdAt` asli di dalam payload update, atau menambahkan `createdAt`
+    // pada dokumen lama yang sebelumnya belum memilikinya. Fungsi ini mengizinkan penulisan jika
+    // field tersebut belum ada di `resource.data`, dan jika sudah ada, mewajibkan nilainya
+    // tetap identik (`request.resource.data[field] == resource.data[field]`) sehingga timestamp asli tetap terjaga.
     function immutableIfPreviouslySet(field) {
       return !(field in resource.data) ||
              (field in request.resource.data &&
@@ -201,9 +230,18 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Domain Validators (Used in BOTH create and update)
+    // Validator Domain (Domain Validators)
     // ===============================================================
+    // Setiap validator di bawah ini WAJIB dipanggil di aturan `create` MAUPUN `update`.
+    // Tujuannya mencegah celah "Update Bypass", yaitu serangan di mana attacker membuat
+    // dokumen minimal yang lolos saat `create`, lalu menyuntikkan field/tipe ilegal
+    // atau payload berukuran besar saat melakukan `update`.
 
+    // Memvalidasi struktur dokumen profil pengguna di `users/{userId}`:
+    // - Memastikan field identitas wajib (`uid`, `email`, `name`, `provider`) ada & whitelist ketat.
+    // - `uid` harus sama dengan ID dokumen `{userId}` dan `provider` dibatasi ke 'password'/'google.com'.
+    // - Field akademik (`semester`, `gpa`, `completedCredits`) dibatasi rentang logisnya.
+    // - Field `emailVerified` boleh disinkronkan oleh client untuk UI, tetapi tidak dipakai untuk authz.
     function isValidUserProfile(data, userId) {
       return hasRequiredFields(['uid', 'email', 'name', 'provider']) &&
              hasOnlyAllowedFields([
@@ -231,6 +269,10 @@ service cloud.firestore {
              isValidOptionalTimestamp('lastLoginAt');
     }
 
+    // Memvalidasi dokumen bookmark mata kuliah di `users/{userId}/bookmarks/{courseId}`:
+    // - `courseId` wajib ada, bertipe string (1..100 karakter), dan harus sama dengan ID dokumen `{courseId}`.
+    // - Mendukung flag boolean multi-bahasa/legacy (`bookmarked`, `tersimpan`, `saved`) serta
+    //   metadata ringkas (`title`, `code`, `category`) dengan batas panjang string untuk mencegah bloat.
     function isValidBookmark(data, courseId, userId) {
       return hasRequiredFields(['courseId']) &&
              hasOnlyAllowedFields([
@@ -252,6 +294,11 @@ service cloud.firestore {
              isValidOptionalTimestamp('updatedAt');
     }
 
+    // Memvalidasi dokumen progres checklist RPS di `users/{userId}/rpsProgress/{courseId}`:
+    // - `courseId` wajib konsisten dengan ID dokumen `{courseId}`.
+    // - Membatasi ukuran `checkedWeeks` (map <= 30 entri) dan `completedWeeks` (list <= 30 item)
+    //   untuk mencegah serangan DoS / pembengkakan dokumen Firestore.
+    // - Mendukung `progressPercent` maupun `progresPercent` (kompatibilitas key lama) dalam rentang 0..100.
     function isValidRpsProgress(data, courseId, userId) {
       return hasRequiredFields(['courseId']) &&
              hasOnlyAllowedFields([
@@ -273,6 +320,11 @@ service cloud.firestore {
              isValidOptionalTimestamp('updatedAt');
     }
 
+    // Memvalidasi dokumen riwayat percobaan kuis di `users/{userId}/quizAttempts/{attemptId}`:
+    // - Menggunakan skema fleksibel: wajib memiliki minimal satu metrik nilai (`score` atau `percentage`)
+    //   dan minimal satu timestamp (`createdAt`, `submittedAt`, atau `completedAt`).
+    // - Membatasi ukuran `answers` (map atau list maksimal 100 entri) dan durasi (0..7200 detik / maks 2 jam)
+    //   untuk mencegah penyalahgunaan penyimpanan dan manipulasi angka di luar batas wajar.
     function isValidQuizAttempt(data, userId) {
       return hasOnlyAllowedFields([
                'uid', 'courseId', 'score', 'percentage',
@@ -280,7 +332,7 @@ service cloud.firestore {
                'passed', 'answers', 'durationSeconds', 'remainingSeconds',
                'createdAt', 'submittedAt', 'completedAt', 'updatedAt'
              ]) &&
-             // Require at least one score metric and one timestamp on every attempt
+             // Wajib menyertakan minimal satu metrik skor dan satu timestamp pada setiap attempt
              ('score' in data || 'percentage' in data) &&
              ('createdAt' in data || 'submittedAt' in data || 'completedAt' in data) &&
              isValidOptionalUid(data, userId) &&
@@ -303,12 +355,22 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Collection Rules
+    // Aturan Koleksi (Collection Rules)
     // ===============================================================
 
-    // User Profile Documents
-    // Owner can read/create/update their own profile (even before email verification).
-    // Client-side deletion is disabled.
+    // Dokumen Profil Pengguna (`users/{userId}`)
+    // PENTING (Mengapa `isOwner` dipakai di sini, sedangkan subcollection memakai `isVerifiedOwner`?):
+    // Saat user baru mendaftar atau login sebelum mengklik tautan verifikasi email, aplikasi tetap
+    // perlu membuat dan menyinkronkan dokumen `users/{userId}` (menyimpan profil awal, `lastLoginAt`,
+    // dan menampilkan status verifikasi). Jika `users/{userId}` memblokir user yang belum terverifikasi,
+    // proses onboarding/registrasi akan gagal. Sebaliknya, subcollection fitur (`bookmarks`, `rpsProgress`,
+    // `quizAttempts`) mewajibkan `isVerifiedOwner(userId)` (`email_verified == true`) agar akun yang belum
+    // terverifikasi tidak dapat menyimpan data aktivitas belajar.
+    // Pada `update`: `uid` dikunci permanen, dan `createdAt` dilindungi lewat `immutableIfPreviouslySet`
+    // agar pola idempotent `setDoc(..., { merge: true })` tetap berjalan tanpa bisa mengubah timestamp asli.
+    // `delete: if false`: penghapusan profil dari sisi client dinonaktifkan untuk mencegah penghapusan
+    // data akun secara tidak sengaja/ilegal atau subcollection menjadi yatim (orphan data); penghapusan
+    // akun yang sah hanya boleh dilakukan melalui alur backend/Admin SDK.
     match /users/{userId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) &&
@@ -319,7 +381,8 @@ service cloud.firestore {
                        immutableIfPreviouslySet('createdAt');
       allow delete: if false;
 
-      // Bookmarked Courses Subcollection (requires verified email + ownership)
+      // Subcollection Bookmark Mata Kuliah (wajib kepemilikan UID + email terverifikasi di Auth JWT)
+      // Saat update: `courseId` tidak boleh diubah, sedangkan `uid` & `createdAt` tetap immutable setelah diset.
       match /bookmarks/{courseId} {
         allow read: if isVerifiedOwner(userId);
         allow create: if isVerifiedOwner(userId) &&
@@ -332,7 +395,8 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId);
       }
 
-      // RPS Checklist Progress Subcollection (requires verified email + ownership)
+      // Subcollection Progres Checklist RPS (wajib kepemilikan UID + email terverifikasi di Auth JWT)
+      // Saat update: `courseId` dikunci agar tetap sinkron dengan document ID, `uid` & `createdAt` dilindungi.
       match /rpsProgress/{courseId} {
         allow read: if isVerifiedOwner(userId);
         allow create: if isVerifiedOwner(userId) &&
@@ -345,7 +409,9 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId);
       }
 
-      // Quiz Attempts Subcollection (requires verified email + ownership)
+      // Subcollection Riwayat Percobaan Kuis (wajib kepemilikan UID + email terverifikasi di Auth JWT)
+      // Saat update: `uid` serta seluruh timestamp histori (`createdAt`, `submittedAt`, `completedAt`)
+      // tidak dapat diubah nilainya setelah pernah tercatat.
       match /quizAttempts/{attemptId} {
         allow read: if isVerifiedOwner(userId);
         allow create: if isVerifiedOwner(userId) &&
@@ -360,13 +426,18 @@ service cloud.firestore {
       }
     }
 
-    // Public Read-Only Course Catalog (seeded via Admin SDK; client writes forbidden)
+    // Katalog Mata Kuliah Bersifat Public Read-Only (`courses/{courseId}`)
+    // `read: if true` aman karena katalog mata kuliah adalah data referensi publik tanpa PII
+    // dan dibutuhkan pengguna sebelum login. `write: if false` melarang seluruh penulisan dari client;
+    // pengisian/pembaruan kurikulum resmi hanya boleh lewat Admin SDK (yang melewati Security Rules).
     match /courses/{courseId} {
       allow read: if true;
       allow write: if false;
     }
 
-    // Default Deny: Explicitly reject all other unmatched paths
+    // Default Deny (Prinsip Fail-Closed): Menolak seluruh akses baca/tulis pada path lain
+    // yang tidak dimodelkan secara eksplisit di atas. Ini mencegah kebocoran data secara tidak
+    // sengaja apabila developer menambahkan collection baru tanpa membuat aturannya terlebih dahulu.
     match /{document=**} {
       allow read, write: if false;
     }

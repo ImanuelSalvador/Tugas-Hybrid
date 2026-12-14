@@ -32,8 +32,11 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
   const [expandedExplanationMap, setExpandedExplanationMap] = useState<Record<number, boolean>>({});
   const [recentAttempts, setRecentAttempts] = useState<QuizAttemptRecord[]>([]);
   const [syncMessage, setSyncMessage] = useState('');
+  // PENTING (Non-obvious): Ref flag mencegah dokumen `quizAttempts` tersimpan ganda ke Firestore
+  // ketika komponen melakukan re-render saat state `isQuizSubmitted` berubah menjadi true.
   const hasSavedAttemptRef = useRef(false);
 
+  // Memuat 5 riwayat nilai kuis terakhir dari Firestore saat layar dibuka (hanya jika email terverifikasi).
   useEffect(() => {
     if (!user?.uid || !user.emailVerified) return;
     fetchQuizAttemptsFromFirestore(user.uid)
@@ -41,6 +44,8 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
       .catch(() => undefined);
   }, [user?.uid, user?.emailVerified]);
 
+  // Countdown timer 5 menit (300 detik). Jika waktu menyentuh 0, kuis otomatis disubmit.
+  // Fungsi cleanup `clearInterval` memastikan timer berhenti saat kuis selesai atau tab ditinggalkan.
   useEffect(() => {
     if (isQuizSubmitted || remainingTimerSeconds <= 0) return;
     const intervalTimerId = setInterval(() => {
@@ -56,6 +61,10 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
     return () => clearInterval(intervalTimerId);
   }, [isQuizSubmitted, remainingTimerSeconds]);
 
+  /**
+   * Menghitung skor akhir dengan membandingkan pilihan pengguna baik via indeks angka (`correctIndex`)
+   * maupun huruf kunci jawaban (`String.fromCharCode(65 + userAnswer)` => 'A', 'B', dst.).
+   */
   function handleCalculateScore() {
     let correctTotal = 0;
     QUIZ_QUESTION_BANK.forEach((q, idx) => {
@@ -71,6 +80,8 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
     return { correctTotal, percentage };
   }
 
+  // Side-effect penyimpanan skor ke Firestore tepat satu kali sesudah `isQuizSubmitted` menjadi true.
+  // Dijaga ketat oleh `hasSavedAttemptRef.current` agar hanya melakukan tepat 1 kali `addDoc` per sesi kuis.
   useEffect(() => {
     if (!isQuizSubmitted || hasSavedAttemptRef.current) return;
     if (!user?.uid || !user.emailVerified) return;
@@ -107,6 +118,7 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
     }));
   }
 
+  /** Mereset seluruh state kuis termasuk `hasSavedAttemptRef` agar percobaan baru bisa disimpan ke Firestore. */
   function handleRestartQuiz() {
     hasSavedAttemptRef.current = false;
     setSyncMessage('');

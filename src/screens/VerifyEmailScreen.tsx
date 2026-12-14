@@ -18,9 +18,15 @@ import {
 
 interface VerifyEmailScreenProps {
   email: string;
+  /** Dipanggil ketika `user.reload()` mengonfirmasi `emailVerified === true` agar App membuka dashboard. */
   onVerified: () => void;
 }
 
+/**
+ * Layar gerbang wajib bagi pengguna Email/Password yang belum mengklik tautan verifikasi email.
+ * Selama berada di layar ini, seluruh akses subkoleksi Cloud Firestore juga dikunci oleh `firestore.rules`
+ * hingga token JWT Firebase Auth benar-benar memuat klaim `email_verified == true`.
+ */
 export default function VerifyEmailScreen({ email, onVerified }: VerifyEmailScreenProps) {
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
@@ -29,6 +35,10 @@ export default function VerifyEmailScreen({ email, onVerified }: VerifyEmailScre
   );
   const [errMsg, setErrMsg] = useState('');
 
+  /**
+   * Memaksa penyegaran profil pengguna dari server (`checkVerificationStatus` -> `user.reload()`).
+   * Bila sukses terverifikasi, `onVerified()` memperbarui state di `App.tsx`.
+   */
   async function handleCheckStatus() {
     setErrMsg('');
     setChecking(true);
@@ -46,6 +56,7 @@ export default function VerifyEmailScreen({ email, onVerified }: VerifyEmailScre
     }
   }
 
+  /** Memicu pengiriman ulang tautan verifikasi email resmi Firebase Auth (`sendEmailVerification`). */
   async function handleResend() {
     setErrMsg('');
     setResending(true);
@@ -59,6 +70,7 @@ export default function VerifyEmailScreen({ email, onVerified }: VerifyEmailScre
     }
   }
 
+  /** Logout dari akun sementara; otomatis mengembalikan tampilan ke `LoginScreen` via `onAuthStateChanged`. */
   async function handleSignOut() {
     await logoutFirebase().catch(() => undefined);
   }

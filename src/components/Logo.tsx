@@ -5,6 +5,7 @@ interface LogoProps {
   size?: 'sm' | 'md';
 }
 
+/** Brand mark aplikasi HappyLearn dengan variasi ukuran `sm` (compact) dan `md` (kartu login). */
 export default function Logo({ size = 'md' }: LogoProps) {
   const isSm = size === 'sm';
   return (

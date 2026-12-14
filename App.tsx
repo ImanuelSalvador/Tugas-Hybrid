@@ -20,6 +20,14 @@ import {
   type TabRoute,
 } from './src/data/coursesData';
 
+/**
+ * Root komponen aplikasi HappyLearn yang berperan sebagai pusat routing dan gerbang autentikasi.
+ * Mengatur 4 state utama tampilan berdasarkan status Firebase Auth:
+ * 1. Loading (`!authInitialized`): menunggu restorasi sesi dari AsyncStorage / IndexedDB.
+ * 2. Belum Login (`!firebaseUser`): menampilkan `LoginScreen`.
+ * 3. Belum Verifikasi Email (`!emailVerified`): mengunci akses ke `VerifyEmailScreen`.
+ * 4. Terverifikasi (`emailVerified`): membuka dashboard penuh (`Home`, `Courses`, `Quiz`, `Profile`).
+ */
 export default function App() {
   const [authInitialized, setAuthInitialized] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -29,16 +37,21 @@ export default function App() {
   const [pilihanMatkul, setPilihanMatkul] = useState<CourseItem | null>(null);
 
   useEffect(() => {
+    // Listener real-time Firebase Auth yang otomatis terpanggil saat app boot, login, maupun logout.
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setFirebaseUser(currentUser);
       if (currentUser) {
+        // Akun Google OAuth sudah terverifikasi oleh Google, tetap dicek lewat providerData agar akurat.
         const isGoogle = currentUser.providerData.some((p) => p.providerId === 'google.com');
         const verified = currentUser.emailVerified || isGoogle;
         setEmailVerified(verified);
 
+        // Hidrasi tahap 1 (cepat/sinkron): bentuk profil langsung dari token Firebase Auth
+        // supaya UI bisa langsung dirender tanpa menunggu respon jaringan Firestore.
         const baseProfile = toStudentProfile(currentUser);
         setUserProfile(baseProfile);
 
+        // Hidrasi tahap 2 (asinkron): lengkapi data akademik (NIM, IPK, kelas) dari dokumen Firestore `users/{uid}`.
         const storedProfile = await fetchUserProfileFromFirestore(currentUser.uid).catch(
           () => null
         );
@@ -53,9 +66,15 @@ export default function App() {
       setAuthInitialized(true);
     });
 
+    // Cleanup listener saat komponen di-unmount untuk mencegah kebocoran memori (memory leak).
     return () => unsubscribe();
   }, []);
 
+  /**
+   * Callback eksplisit dari `VerifyEmailScreen` setelah pengguna mengklik tautan verifikasi.
+   * PENTING (Non-obvious): Memanggil `user.reload()` di Firebase TIDAK memicu event `onAuthStateChanged`,
+   * sehingga state `emailVerified` di `App` harus diperbarui manual lewat callback ini agar bisa masuk ke dashboard.
+   */
   function handleVerifiedSuccess() {
     if (auth.currentUser) {
       setEmailVerified(true);
@@ -63,6 +82,7 @@ export default function App() {
     }
   }
 
+  /** Sign out dari Firebase dan mengembalikan navigasi tab default ke `home`. */
   async function handleLogout() {
     await logoutFirebase().catch(() => undefined);
     setTabAktif('home');
@@ -73,6 +93,7 @@ export default function App() {
       <SafeAreaView style={styles.rootContainer} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="dark" />
 
+        {/* Gerbang autentikasi & otorisasi berbasis kondisi sesi Firebase */}
         {!authInitialized ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#1f654d" />

@@ -45,6 +45,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
   });
   const [downloadSuccessToast, setDownloadSuccessToast] = useState(false);
 
+  // Otomatis membuka modal silabus ketika pengguna mengklik kartu matkul dari halaman Home (`courseAwal`).
   useEffect(() => {
     if (courseAwal) {
       setActiveCourseDetailRecord(courseAwal);
@@ -52,6 +53,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     }
   }, [courseAwal]);
 
+  // Sinkronisasi awal daftar bookmark kursus dari Firestore (hanya untuk user terverifikasi).
   useEffect(() => {
     if (!user?.uid || !user.emailVerified) return;
     fetchUserBookmarkIds(user.uid)
@@ -64,6 +66,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
       .catch(() => undefined);
   }, [user?.uid, user?.emailVerified]);
 
+  // Memuat progres checklist RPS mingguan setiap kali `activeCourseDetailRecord` berubah.
   useEffect(() => {
     if (!user?.uid || !user.emailVerified || !activeCourseDetailRecord) return;
     fetchRpsProgressFromFirestore(user.uid, activeCourseDetailRecord.id)
@@ -73,6 +76,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
       .catch(() => undefined);
   }, [user?.uid, user?.emailVerified, activeCourseDetailRecord]);
 
+  // `useMemo` menjaga proses filter tidak dihitung ulang ketika modal/toast berubah tanpa perubahan query/kategori.
   const memoizedFilteredCourseList = useMemo(() => {
     return coursesCollection.filter((record) => {
       const q = searchTermQuery.toLowerCase();
@@ -96,6 +100,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     setDownloadSuccessToast(false);
   }
 
+  /** Toggle bookmark kursus dengan optimistic UI dan penyimpanan ke `users/{uid}/bookmarks`. */
   function handleToggleBookmark(targetId: string) {
     const target = coursesCollection.find((c) => c.id === targetId);
     if (!target) return;
@@ -114,6 +119,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     }
   }
 
+  /** Mengubah status centang pertemuan minggu tertentu dan langsung menyinkronkan ke Firestore `rpsProgress`. */
   function handleToggleWeekCheck(weekNum: number) {
     const updatedMap = {
       ...checkedWeeksMap,

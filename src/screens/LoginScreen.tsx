@@ -23,8 +23,16 @@ import {
   mapAuthErrorMessage,
 } from '../services/authService';
 
+// PENTING (Non-obvious): Wajib dipanggil di root layar OAuth pada platform Web/mobile
+// agar Expo WebBrowser menutup jendela redirect OAuth dan mengembalikan hasil token ke aplikasi.
 WebBrowser.maybeCompleteAuthSession();
 
+/**
+ * Layar Autentikasi (Login & Registrasi Mahasiswa).
+ * Mendukung dua jalur utama:
+ * 1. Email & Password (dengan pengiriman otomatis email verifikasi saat registrasi).
+ * 2. Google Sign-In lintas platform (Popup di Web, expo-auth-session ID Token di Android/iOS).
+ */
 export default function LoginScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [emailInput, setEmailInput] = useState('');
@@ -37,11 +45,14 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [show, setShow] = useState(false);
 
+  // Menginisialisasi permintaan Google OpenID Connect (OIDC) guna memperoleh `id_token`.
+  // Baik Web maupun Android memakai `GOOGLE_WEB_CLIENT_ID` agar token kompatibel dengan Firebase Auth.
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     webClientId: GOOGLE_WEB_CLIENT_ID,
     androidClientId: GOOGLE_ANDROID_CLIENT_ID,
   });
 
+  // Listener respons asynchronous setelah pengguna selesai berinteraksi di browser Google OAuth (Native).
   useEffect(() => {
     if (response?.type === 'success') {
       const idToken = response.params?.id_token;
@@ -59,10 +70,12 @@ export default function LoginScreen() {
       setErr('Login Google dibatalkan atau gagal: ' + (response.error?.message || 'OAuth error'));
       setGoogleLoading(false);
     } else if (response?.type === 'dismiss') {
+      // Pengguna menutup popup/tab OAuth sebelum menyelesaikan login -> matikan spinner.
       setGoogleLoading(false);
     }
   }, [response]);
 
+  /** Validasi input lokal sebelum mengirim permintaan Login atau Registrasi ke server Firebase Auth. */
   async function submitAuth() {
     setErr('');
     setInfo('');
@@ -76,6 +89,7 @@ export default function LoginScreen() {
         setErr('Nama lengkap dan NIM wajib dilengkapi untuk pendaftaran!');
         return;
       }
+      // Kebijakan default Firebase Auth menolak kata sandi di bawah 6 karakter (`auth/weak-password`).
       if (p.trim().length < 6) {
         setErr('Kata sandi minimal 6 karakter sesuai standar keamanan Firebase.');
         return;
@@ -102,6 +116,12 @@ export default function LoginScreen() {
     }
   }
 
+  /**
+   * Menangani tombol "Masuk dengan Google Account" secara adaptif sesuai platform runtime:
+   * - Di browser Web (`Platform.OS === 'web'`): langsung memicu popup resmi Firebase (`signInWithGoogleWebPopup`)
+   *   supaya tidak terhalang isu redirect URI Expo Web.
+   * - Di Android/iOS: memanggil `promptAsync()` dari `expo-auth-session` untuk membuka Custom Tab / Chrome OAuth.
+   */
   async function handleGoogleLogin() {
     setErr('');
     setInfo('');

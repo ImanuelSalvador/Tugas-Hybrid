@@ -56,6 +56,7 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+/** Profil mahasiswa yang menggabungkan atribut Firebase Auth (`uid`, `provider`, `emailVerified`) & metadata BINUS. */
 export interface StudentProfile {
   uid?: string;
   name: string;

@@ -1,10 +1,10 @@
 /**
  * @file authService.ts
- * @description Firebase Authentication service supporting:
- * 1. Email/Password Registration + Mandatory Email Verification (`sendEmailVerification`)
- * 2. Email/Password Sign-In with `reload()` verification check
- * 3. Google Account Sign-In (`GoogleAuthProvider.credential`)
- * 4. Automatic Firestore user profile synchronization (`users/{uid}`)
+ * @description Layanan autentikasi Firebase lengkap yang menangani:
+ * 1. Registrasi Email/Password + pengiriman link Verifikasi Email wajib (`sendEmailVerification`)
+ * 2. Login Email/Password dengan sinkronisasi status `reload()` terbaru
+ * 3. Google Sign-In Native (via OAuth ID Token) dan Web (via Popup `signInWithPopup`)
+ * 4. Pemetaan objek Firebase `User` menjadi `StudentProfile` dan sinkronisasi otomatis ke Firestore (`users/{uid}`)
  */
 
 import * as firebaseAuth from 'firebase/auth';
@@ -31,6 +31,11 @@ export interface RegisterEmailPayload {
   password: string;
 }
 
+/**
+ * Menerjemahkan kode error teknis Firebase Auth menjadi pesan berbahasa Indonesia yang mudah dipahami pengguna.
+ * Catatan (Non-obvious): Firebase terbaru mengaktifkan Email Enumeration Protection sehingga salah password
+ * dan email tidak terdaftar sama-sama mengembalikan kode `auth/invalid-credential`.
+ */
 export function mapAuthErrorMessage(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
   switch (code) {
@@ -55,6 +60,11 @@ export function mapAuthErrorMessage(err: unknown): string {
   }
 }
 
+/**
+ * Mengonversi objek bawaan Firebase `User` menjadi struktur data akademik `StudentProfile`.
+ * Menentukan provider aktif (`google.com` atau `password`) dari `user.providerData` serta menyediakan
+ * nilai awal akademik BINUS bila belum tersimpan di Firestore.
+ */
 export function toStudentProfile(user: User, extra?: Partial<StudentProfile>): StudentProfile {
   const providerId = user.providerData[0]?.providerId;
   const provider: AuthProviderType =
@@ -78,6 +88,16 @@ export function toStudentProfile(user: User, extra?: Partial<StudentProfile>): S
   };
 }
 
+/**
+ * Mendaftarkan akun baru berbasis Email/Password dan langsung mengirim email verifikasi.
+ * Urutan eksekusi disusun khusus:
+ * 1. Buat akun di Firebase Auth (`createUserWithEmailAndPassword`).
+ * 2. Set `displayName` lewat `updateProfile` agar nama mahasiswa langsung tercatat di Auth Console.
+ * 3. Kirim tautan verifikasi resmi lewat `sendEmailVerification`.
+ * 4. Simpan profil awal ke Firestore (`users/{uid}`). Diizinkan oleh `firestore.rules` sebelum verifikasi
+ *    karena rule `/users/{userId}` hanya mengecek `isOwner(userId)` (bukan `isVerifiedOwner`),
+ *    dan `.catch(() => undefined)` menjaga alur registrasi Auth tetap lanjut bila jaringan Firestore sibuk.
+ */
 export async function registerWithEmailVerification(payload: RegisterEmailPayload): Promise<User> {
   const credential = await createUserWithEmailAndPassword(
     auth,
@@ -100,6 +120,11 @@ export async function registerWithEmailVerification(payload: RegisterEmailPayloa
   return user;
 }
 
+/**
+ * Login menggunakan Email dan Password, lalu menyegarkan status akun dari server Firebase.
+ * PENTING (Non-obvious): Memanggil `credential.user.reload()` memastikan nilai `emailVerified`
+ * yang terbaca merupakan status terbaru dari server Firebase, bukan cache token lokal yang mungkin usang.
+ */
 export async function loginWithEmailPassword(email: string, password: string): Promise<User> {
   const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
   await credential.user.reload();
@@ -110,6 +135,10 @@ export async function loginWithEmailPassword(email: string, password: string): P
   return refreshedUser;
 }
 
+/**
+ * Menukarkan Google OpenID `id_token` (hasil OAuth `expo-auth-session` di Android/iOS)
+ * menjadi sesi terautentikasi Firebase melalui `GoogleAuthProvider.credential` + `signInWithCredential`.
+ */
 export async function signInWithGoogleIdToken(idToken: string): Promise<User> {
   const googleCredential = GoogleAuthProvider.credential(idToken);
   const credential = await signInWithCredential(auth, googleCredential);
@@ -120,6 +149,12 @@ export async function signInWithGoogleIdToken(idToken: string): Promise<User> {
   return user;
 }
 
+/**
+ * Google Sign-In khusus platform Web menggunakan jendela popup browser (`signInWithPopup`).
+ * Parameter `{ prompt: 'select_account' }` memaksa pemilih akun Google selalu muncul agar pengguna
+ * dapat mengganti akun dengan mudah saat demonstrasi/pengujian. Diambil dinamis dari namespace `firebaseAuth`
+ * agar tidak memicu error tipe TypeScript saat dikompilasi di lingkungan React Native murni.
+ */
 export async function signInWithGoogleWebPopup(): Promise<User> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -137,6 +172,7 @@ export async function signInWithGoogleWebPopup(): Promise<User> {
   return user;
 }
 
+/** Mengirim ulang tautan verifikasi email kepada pengguna yang sedang login namun belum terverifikasi. */
 export async function resendVerificationEmail(): Promise<void> {
   if (!auth.currentUser) {
     throw new Error('Tidak ada sesi pengguna aktif.');
@@ -144,6 +180,12 @@ export async function resendVerificationEmail(): Promise<void> {
   await sendEmailVerification(auth.currentUser);
 }
 
+/**
+ * Mengecek ulang status verifikasi email langsung ke server Firebase Auth.
+ * PENTING (Non-obvious): Mengklik link verifikasi di email hanya mengubah status di server Firebase Auth;
+ * aplikasi klien tidak otomatis tahu sampai `auth.currentUser.reload()` dipanggil untuk menarik profil & token baru.
+ * Jika sudah terverifikasi, field `emailVerified: true` ikut disinkronkan ke dokumen Firestore `users/{uid}`.
+ */
 export async function checkVerificationStatus(): Promise<{ user: User | null; verified: boolean }> {
   if (!auth.currentUser) {
     return { user: null, verified: false };
@@ -156,6 +198,7 @@ export async function checkVerificationStatus(): Promise<{ user: User | null; ve
   return { user: refreshed, verified: Boolean(refreshed?.emailVerified) };
 }
 
+/** Mengakhiri sesi Firebase Auth lokal & me-reset listener `onAuthStateChanged` ke null. */
 export async function logoutFirebase(): Promise<void> {
   await signOut(auth);
 }
