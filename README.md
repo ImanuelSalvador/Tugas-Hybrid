@@ -56,11 +56,45 @@ Rekaman langkah integrasi lengkap (dari instalasi SDK Firebase, pengambilan `fir
 
 ---
 
+## Daftar Command Lengkap (Dari Awal Hingga Pengujian)
+
+Berikut seluruh command CLI yang dijalankan untuk membangun integrasi Firebase Auth + Cloud Firestore + Expo Web pada proyek ini:
+
+1. **Instalasi Firebase SDK & paket Expo pendukung:**
+   ```bash
+   npm install firebase
+   npx expo install @react-native-async-storage/async-storage expo-auth-session expo-crypto expo-web-browser react-dom react-native-web @expo/metro-runtime
+   ```
+
+2. **Login & setup project Firebase CLI (`apps-hybrid`):**
+   ```bash
+   npx -y firebase-tools@latest login
+   npx -y firebase-tools@latest projects:list
+   npx -y firebase-tools@latest deploy --only firestore --project apps-hybrid
+   ```
+
+3. **Verifikasi TypeScript & Export / Jalankan Aplikasi:**
+   ```bash
+   npx tsc --noEmit
+   npx expo start
+   npx expo start --web
+   npx expo export --platform web
+   ```
+
+4. **Verifikasi Git Push ke Branch `main` & `firebase-auth`:**
+   ```bash
+   git add -A
+   git commit -m "docs: update project files"
+   git push origin main firebase-auth
+   ```
+
+---
+
 ## Langkah Menjalankan & Menyelesaikan Aktivasi Cloud Firestore
 
-1. **Clone branch `firebase-auth` & install dependensi:**
+1. **Clone repository & install dependensi:**
    ```bash
-   git clone -b firebase-auth https://github.com/ImanuelSalvador/Tugas-Hybrid.git
+   git clone https://github.com/ImanuelSalvador/Tugas-Hybrid.git
    cd Tugas-Hybrid
    npm install
    ```
