@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Icon from '../components/Icon';
 import {
   QUIZ_QUESTION_BANK,
@@ -112,6 +113,9 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
 
   function handleSelectOption(optionIndex: number) {
     if (isQuizSubmitted) return;
+    if (Platform.OS !== 'web') {
+      Haptics.selectionAsync().catch(() => undefined);
+    }
     setSelectedAnswersMap((prev) => ({
       ...prev,
       [activeQuestionIndex]: optionIndex,
@@ -336,7 +340,14 @@ export default function QuizScreen({ user, onNavigate }: QuizScreenProps) {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                onPress={() => setIsQuizSubmitted(true)}
+                onPress={() => {
+                  if (Platform.OS !== 'web') {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+                      () => undefined
+                    );
+                  }
+                  setIsQuizSubmitted(true);
+                }}
                 activeOpacity={0.85}
                 style={styles.submitActionButton}
               >

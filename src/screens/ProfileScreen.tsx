@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Image,
+  Platform,
+} from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import Icon from '../components/Icon';
 import {
   INITIAL_STUDENT_PROFILE,
@@ -22,6 +32,18 @@ interface ProfileScreenProps {
 export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
   const [activeMetricDetail, setActiveMetricDetail] = useState<string | null>(null);
   const [isFirebaseExpanded, setIsFirebaseExpanded] = useState(true);
+  const [copiedBanner, setCopiedBanner] = useState('');
+
+  /** Menyalin nilai (UID / Email) ke clipboard sistem via `expo-clipboard` + umpan balik haptik. */
+  async function handleCopyValue(label: string, value: string) {
+    if (!value) return;
+    await Clipboard.setStringAsync(value);
+    if (Platform.OS !== 'web') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }
+    setCopiedBanner(`${label} disalin ke clipboard!`);
+    setTimeout(() => setCopiedBanner(''), 2500);
+  }
 
   // Menggabungkan data default mahasiswa dengan profil dinamis hasil autentikasi Firebase / Firestore.
   const profileRecord: StudentProfile = {
@@ -57,12 +79,21 @@ export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
         <Text style={styles.studentNIMText}>
           NIM: {profileRecord.studentId} • Kelas: {profileRecord.classGroup || 'LA95'}
         </Text>
-        <View style={styles.emailPill}>
+        <TouchableOpacity
+          onPress={() => handleCopyValue('Alamat Email', profileRecord.email)}
+          activeOpacity={0.8}
+          style={styles.emailPill}
+        >
           <Icon name="shield" size={13} color="#1f654d" />
           <Text style={styles.studentEmailText}>
             {profileRecord.email} ({profileRecord.emailVerified ? 'Verified' : 'Pending'})
           </Text>
-        </View>
+        </TouchableOpacity>
+        {copiedBanner ? (
+          <Text style={{ fontSize: 10, color: '#1f654d', fontWeight: '700', marginTop: 6 }}>
+            {copiedBanner}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.statsOverviewGrid}>
@@ -131,12 +162,16 @@ export default function ProfileScreen({ user, onLogout }: ProfileScreenProps) {
       <View style={styles.dossierSection}>
         <Text style={styles.sectionHeaderTitle}>Informasi Akun & Akademik</Text>
 
-        <View style={styles.dossierRow}>
-          <Text style={styles.dossierLabel}>Firebase UID</Text>
+        <TouchableOpacity
+          onPress={() => profileRecord.uid && handleCopyValue('Firebase UID', profileRecord.uid)}
+          activeOpacity={0.75}
+          style={styles.dossierRow}
+        >
+          <Text style={styles.dossierLabel}>Firebase UID (Tap salin)</Text>
           <Text style={styles.dossierValue}>
             {profileRecord.uid ? `${profileRecord.uid.slice(0, 14)}...` : '-'}
           </Text>
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.dossierRow}>
           <Text style={styles.dossierLabel}>Metode Autentikasi</Text>

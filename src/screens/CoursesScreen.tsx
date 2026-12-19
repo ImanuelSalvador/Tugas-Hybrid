@@ -1,5 +1,17 @@
 import { useState, useMemo, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import * as Haptics from 'expo-haptics';
 import CourseCard from '../components/CourseCard';
 import ModalDialog from '../components/ModalDialog';
 import Icon from '../components/Icon';
@@ -44,6 +56,8 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     4: true,
   });
   const [downloadSuccessToast, setDownloadSuccessToast] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   // Otomatis membuka modal silabus ketika pengguna mengklik kartu matkul dari halaman Home (`courseAwal`).
   useEffect(() => {
@@ -98,6 +112,7 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     setActiveCourseDetailRecord(courseRecord);
     setIsDetailModalVisible(true);
     setDownloadSuccessToast(false);
+    setExportError('');
   }
 
   /** Toggle bookmark kursus dengan optimistic UI dan penyimpanan ke `users/{uid}/bookmarks`. */
@@ -105,6 +120,9 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     const target = coursesCollection.find((c) => c.id === targetId);
     if (!target) return;
     const nextSaved = !target.tersimpan;
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    }
 
     setCoursesCollection((prev) =>
       prev.map((c) => (c.id === targetId ? { ...c, tersimpan: nextSaved } : c))
@@ -121,6 +139,9 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
 
   /** Mengubah status centang pertemuan minggu tertentu dan langsung menyinkronkan ke Firestore `rpsProgress`. */
   function handleToggleWeekCheck(weekNum: number) {
+    if (Platform.OS !== 'web') {
+      Haptics.selectionAsync().catch(() => undefined);
+    }
     const updatedMap = {
       ...checkedWeeksMap,
       [weekNum]: !checkedWeeksMap[weekNum],
@@ -137,9 +158,78 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
     }
   }
 
-  function handleTriggerDownload() {
-    setDownloadSuccessToast(true);
-    setTimeout(() => setDownloadSuccessToast(false), 3000);
+  /**
+   * Menghasilkan dokumen PDF RPS asli menggunakan `expo-print` lalu membagikannya lewat `expo-sharing`.
+   * Di Web, membuka dialog cetak browser; di Android/iOS, menulis berkas `.pdf` ke cache lalu memunculkan Share Sheet.
+   */
+  async function handleExportRpsPdf() {
+    if (!activeCourseDetailRecord || exportingPdf) return;
+    setExportingPdf(true);
+    setExportError('');
+    setDownloadSuccessToast(false);
+
+    const rowsHtml = activeCourseDetailRecord.rps
+      .map((meeting) => {
+        const done = Boolean(checkedWeeksMap[meeting.minggu]);
+        return `<tr>
+          <td>Minggu ${meeting.minggu}</td>
+          <td>${meeting.topik}</td>
+          <td>${meeting.capaian}</td>
+          <td>${done ? 'Selesai' : 'Belum'}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const html = `<!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <style>
+            body { font-family: Helvetica, Arial, sans-serif; padding: 24px; color: #1c1917; }
+            h1 { color: #1f654d; font-size: 20px; margin-bottom: 4px; }
+            .meta { color: #57534e; font-size: 12px; margin-bottom: 16px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+            th, td { border: 1px solid #d6d3d1; padding: 8px; text-align: left; }
+            th { background-color: #e8f3ee; color: #1f654d; }
+          </style>
+        </head>
+        <body>
+          <h1>${activeCourseDetailRecord.code || activeCourseDetailRecord.kode} - ${activeCourseDetailRecord.title || activeCourseDetailRecord.judul}</h1>
+          <div class="meta">
+            Dosen: ${activeCourseDetailRecord.dosen} • ${activeCourseDetailRecord.sks} SKS • Mahasiswa: ${user?.name || 'Mahasiswa BINUS'} (${user?.studentId || '-'})
+          </div>
+          <p>${activeCourseDetailRecord.description || activeCourseDetailRecord.deskripsi}</p>
+          <table>
+            <thead>
+              <tr><th>Pertemuan</th><th>Topik</th><th>Capaian</th><th>Status</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </body>
+      </html>`;
+
+    try {
+      if (Platform.OS === 'web') {
+        await Print.printAsync({ html });
+      } else {
+        const { uri } = await Print.printToFileAsync({ html });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            dialogTitle: `Bagikan RPS ${activeCourseDetailRecord.code || activeCourseDetailRecord.kode}`,
+          });
+        }
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => undefined
+        );
+      }
+      setDownloadSuccessToast(true);
+      setTimeout(() => setDownloadSuccessToast(false), 3500);
+    } catch {
+      setExportError('Gagal membuat dokumen PDF RPS di perangkat ini.');
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   return (
@@ -265,17 +355,27 @@ export default function CoursesScreen({ user, onNavigate, courseAwal }: CoursesS
             </Text>
 
             <TouchableOpacity
-              onPress={handleTriggerDownload}
+              onPress={handleExportRpsPdf}
+              disabled={exportingPdf}
               activeOpacity={0.8}
-              style={styles.downloadSlideButton}
+              style={[styles.downloadSlideButton, exportingPdf && { opacity: 0.7 }]}
             >
-              <Icon name="courses" size={16} color="#1f654d" />
+              {exportingPdf ? (
+                <ActivityIndicator size="small" color="#1f654d" />
+              ) : (
+                <Icon name="courses" size={16} color="#1f654d" />
+              )}
               <Text style={styles.downloadSlideButtonText}>
-                {downloadSuccessToast
-                  ? 'Dokumen RPS Berhasil Diunduh'
-                  : 'Unduh Dokumen RPS Lengkap (PDF Demo)'}
+                {exportingPdf
+                  ? 'Membuat Dokumen PDF...'
+                  : downloadSuccessToast
+                    ? 'Dokumen PDF RPS Berhasil Dibuat'
+                    : 'Ekspor & Bagikan Dokumen RPS (PDF)'}
               </Text>
             </TouchableOpacity>
+            {exportError ? (
+              <Text style={{ color: '#b91c1c', fontSize: 10, marginBottom: 10 }}>{exportError}</Text>
+            ) : null}
 
             <Text style={styles.detailSectionHeader}>Rencana Pertemuan Mingguan (RPS)</Text>
             <Text style={styles.detailSectionSub}>

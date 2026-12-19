@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { enableScreens } from 'react-native-screens';
+import * as Haptics from 'expo-haptics';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import LoginScreen from './src/screens/LoginScreen';
 import VerifyEmailScreen from './src/screens/VerifyEmailScreen';
@@ -20,20 +24,33 @@ import {
   type TabRoute,
 } from './src/data/coursesData';
 
+// Aktifkan optimasi native Android Fragment / iOS UIViewController dari library `react-native-screens`.
+enableScreens(true);
+
+type RootTabParamList = {
+  home: undefined;
+  courses: undefined;
+  quiz: undefined;
+  profile: undefined;
+};
+
+const Tab = createBottomTabNavigator<RootTabParamList>();
+const navigationRef = createNavigationContainerRef<RootTabParamList>();
+
 /**
- * Root komponen aplikasi HappyLearn yang berperan sebagai pusat routing dan gerbang autentikasi.
+ * Root komponen aplikasi HappyLearn yang berperan sebagai pusat routing (`@react-navigation/bottom-tabs`)
+ * dan gerbang autentikasi Firebase Auth.
  * Mengatur 4 state utama tampilan berdasarkan status Firebase Auth:
  * 1. Loading (`!authInitialized`): menunggu restorasi sesi dari AsyncStorage / IndexedDB.
  * 2. Belum Login (`!firebaseUser`): menampilkan `LoginScreen`.
  * 3. Belum Verifikasi Email (`!emailVerified`): mengunci akses ke `VerifyEmailScreen`.
- * 4. Terverifikasi (`emailVerified`): membuka dashboard penuh (`Home`, `Courses`, `Quiz`, `Profile`).
+ * 4. Terverifikasi (`emailVerified`): membuka dashboard React Navigation 4 tab (`home`, `courses`, `quiz`, `profile`).
  */
 export default function App() {
   const [authInitialized, setAuthInitialized] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
   const [userProfile, setUserProfile] = useState<StudentProfile>(INITIAL_STUDENT_PROFILE);
-  const [tabAktif, setTabAktif] = useState<TabRoute>('home');
   const [pilihanMatkul, setPilihanMatkul] = useState<CourseItem | null>(null);
 
   useEffect(() => {
@@ -61,7 +78,7 @@ export default function App() {
       } else {
         setEmailVerified(false);
         setUserProfile(INITIAL_STUDENT_PROFILE);
-        setTabAktif('home');
+        setPilihanMatkul(null);
       }
       setAuthInitialized(true);
     });
@@ -82,10 +99,20 @@ export default function App() {
     }
   }
 
-  /** Sign out dari Firebase dan mengembalikan navigasi tab default ke `home`. */
+  /** Berpindah tab secara terprogram melalui `navigationRef` resmi `@react-navigation/native`. */
+  function navigateToTab(tab: TabRoute) {
+    if (Platform.OS !== 'web') {
+      Haptics.selectionAsync().catch(() => undefined);
+    }
+    if (navigationRef.isReady()) {
+      navigationRef.navigate(tab);
+    }
+  }
+
+  /** Sign out dari Firebase dan mereset pilihan matkul aktif. */
   async function handleLogout() {
     await logoutFirebase().catch(() => undefined);
-    setTabAktif('home');
+    setPilihanMatkul(null);
   }
 
   return (
@@ -108,129 +135,70 @@ export default function App() {
           />
         ) : (
           <View style={styles.authenticatedContainer}>
-            <View style={styles.pageBody}>
-              {tabAktif === 'home' ? (
-                <HomeScreen
-                  user={userProfile}
-                  onNavigate={setTabAktif}
-                  onPilihMatkul={setPilihanMatkul}
-                />
-              ) : null}
-
-              {tabAktif === 'courses' ? (
-                <CoursesScreen
-                  user={userProfile}
-                  onNavigate={setTabAktif}
-                  courseAwal={pilihanMatkul}
-                />
-              ) : null}
-
-              {tabAktif === 'quiz' ? (
-                <QuizScreen user={userProfile} onNavigate={setTabAktif} />
-              ) : null}
-
-              {tabAktif === 'profile' ? (
-                <ProfileScreen
-                  user={userProfile}
-                  onLogout={handleLogout}
-                  onNavigate={setTabAktif}
-                />
-              ) : null}
-            </View>
-
-            <View style={styles.bottomTabBar}>
-              <TouchableOpacity
-                onPress={() => setTabAktif('home')}
-                activeOpacity={0.8}
-                style={styles.tabBarItem}
+            <NavigationContainer ref={navigationRef}>
+              <Tab.Navigator
+                initialRouteName="home"
+                screenListeners={{
+                  tabPress: () => {
+                    if (Platform.OS !== 'web') {
+                      Haptics.selectionAsync().catch(() => undefined);
+                    }
+                  },
+                }}
+                screenOptions={({ route }) => ({
+                  headerShown: false,
+                  tabBarActiveTintColor: '#1f654d',
+                  tabBarInactiveTintColor: '#78716c',
+                  tabBarStyle: styles.bottomTabBar,
+                  tabBarLabelStyle: styles.tabBarLabel,
+                  tabBarItemStyle: styles.tabBarItem,
+                  tabBarIcon: ({ focused, color }) => (
+                    <View
+                      style={[
+                        styles.tabIconContainer,
+                        focused && styles.tabIconContainerActive,
+                      ]}
+                    >
+                      <Icon name={route.name} size={20} color={color} />
+                    </View>
+                  ),
+                })}
               >
-                <View
-                  style={[
-                    styles.tabIconContainer,
-                    tabAktif === 'home' && styles.tabIconContainerActive,
-                  ]}
-                >
-                  <Icon
-                    name="home"
-                    size={20}
-                    color={tabAktif === 'home' ? '#1f654d' : '#78716c'}
-                  />
-                </View>
-                <Text style={[styles.tabBarLabel, tabAktif === 'home' && styles.tabBarLabelActive]}>
-                  Beranda
-                </Text>
-              </TouchableOpacity>
+                <Tab.Screen name="home" options={{ title: 'Beranda' }}>
+                  {() => (
+                    <HomeScreen
+                      user={userProfile}
+                      onNavigate={navigateToTab}
+                      onPilihMatkul={setPilihanMatkul}
+                    />
+                  )}
+                </Tab.Screen>
 
-              <TouchableOpacity
-                onPress={() => setTabAktif('courses')}
-                activeOpacity={0.8}
-                style={styles.tabBarItem}
-              >
-                <View
-                  style={[
-                    styles.tabIconContainer,
-                    tabAktif === 'courses' && styles.tabIconContainerActive,
-                  ]}
-                >
-                  <Icon
-                    name="courses"
-                    size={20}
-                    color={tabAktif === 'courses' ? '#1f654d' : '#78716c'}
-                  />
-                </View>
-                <Text
-                  style={[styles.tabBarLabel, tabAktif === 'courses' && styles.tabBarLabelActive]}
-                >
-                  Silabus
-                </Text>
-              </TouchableOpacity>
+                <Tab.Screen name="courses" options={{ title: 'Silabus' }}>
+                  {() => (
+                    <CoursesScreen
+                      user={userProfile}
+                      onNavigate={navigateToTab}
+                      courseAwal={pilihanMatkul}
+                    />
+                  )}
+                </Tab.Screen>
 
-              <TouchableOpacity
-                onPress={() => setTabAktif('quiz')}
-                activeOpacity={0.8}
-                style={styles.tabBarItem}
-              >
-                <View
-                  style={[
-                    styles.tabIconContainer,
-                    tabAktif === 'quiz' && styles.tabIconContainerActive,
-                  ]}
-                >
-                  <Icon
-                    name="quiz"
-                    size={20}
-                    color={tabAktif === 'quiz' ? '#1f654d' : '#78716c'}
-                  />
-                </View>
-                <Text style={[styles.tabBarLabel, tabAktif === 'quiz' && styles.tabBarLabelActive]}>
-                  Kuis
-                </Text>
-              </TouchableOpacity>
+                <Tab.Screen name="quiz" options={{ title: 'Kuis' }}>
+                  {() => <QuizScreen user={userProfile} onNavigate={navigateToTab} />}
+                </Tab.Screen>
 
-              <TouchableOpacity
-                onPress={() => setTabAktif('profile')}
-                activeOpacity={0.8}
-                style={styles.tabBarItem}
-              >
-                <View
-                  style={[
-                    styles.tabIconContainer,
-                    tabAktif === 'profile' && styles.tabIconContainerActive,
-                  ]}
-                >
-                  <Icon
-                    name="profile"
-                    size={20}
-                    color={tabAktif === 'profile' ? '#1f654d' : '#78716c'}
-                  />
-                </View>
-                <Text
-                  style={[styles.tabBarLabel, tabAktif === 'profile' && styles.tabBarLabelActive]}
-                >
-                  Profil
-                </Text>
-              </TouchableOpacity>
-            </View>
+                <Tab.Screen name="profile" options={{ title: 'Profil' }}>
+                  {() => (
+                    <ProfileScreen
+                      user={userProfile}
+                      onLogout={handleLogout}
+                      onNavigate={navigateToTab}
+                    />
+                  )}
+                </Tab.Screen>
+              </Tab.Navigator>
+            </NavigationContainer>
           </View>
         )}
       </SafeAreaView>
@@ -258,24 +226,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#faf7f2',
   },
-  pageBody: {
-    flex: 1,
-  },
   bottomTabBar: {
-    flexDirection: 'row',
     height: 64,
     backgroundColor: '#ffffff',
     borderTopWidth: 1.5,
     borderTopColor: '#e7e5e4',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 8,
+    paddingTop: 4,
+    paddingBottom: 6,
   },
   tabBarItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingVertical: 4,
   },
   tabIconContainer: {
     width: 38,
@@ -283,18 +244,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 2,
   },
   tabIconContainerActive: {
     backgroundColor: '#e8f3ee',
   },
   tabBarLabel: {
     fontSize: 10,
-    color: '#78716c',
     fontWeight: '700',
-  },
-  tabBarLabelActive: {
-    color: '#1f654d',
-    fontWeight: '800',
   },
 });

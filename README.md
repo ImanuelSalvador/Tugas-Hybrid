@@ -60,10 +60,11 @@ Rekaman langkah integrasi lengkap (dari instalasi SDK Firebase, pengambilan `fir
 
 Berikut seluruh command CLI yang dijalankan untuk membangun integrasi Firebase Auth + Cloud Firestore + Expo Web pada proyek ini:
 
-1. **Instalasi Firebase SDK & paket Expo pendukung:**
+1. **Instalasi Firebase SDK & library React Native resmi (Navigasi, PDF/Sharing, Haptics, Clipboard):**
    ```bash
    npm install firebase
    npx expo install @react-native-async-storage/async-storage expo-auth-session expo-crypto expo-web-browser react-dom react-native-web @expo/metro-runtime
+   npx expo install @react-navigation/native @react-navigation/bottom-tabs react-native-screens expo-print expo-sharing expo-haptics expo-clipboard
    ```
 
 2. **Login & setup project Firebase CLI (`apps-hybrid`):**
@@ -73,15 +74,24 @@ Berikut seluruh command CLI yang dijalankan untuk membangun integrasi Firebase A
    npx -y firebase-tools@latest deploy --only firestore --project apps-hybrid
    ```
 
-3. **Verifikasi TypeScript & Export / Jalankan Aplikasi:**
+3. **Verifikasi TypeScript, Prebuild Android, & Compile APK Siap Install:**
    ```bash
    npx tsc --noEmit
+   npx expo prebuild --platform android
+   cd android
+   .\gradlew assembleRelease "-PreactNativeArchitectures=arm64-v8a,x86_64"
+   adb install -r app\build\outputs\apk\release\app-release.apk
+   ```
+   *(Output APK mandiri siap install dihasilkan di `android/app/build/outputs/apk/release/app-release.apk` dan juga tersedia salinannya di `Downloads/HappyLearn-v1.0.0-release.apk`.)*
+
+4. **Jalankan Expo Web / Metro Dev Server:**
+   ```bash
    npx expo start
    npx expo start --web
    npx expo export --platform web
    ```
 
-4. **Verifikasi Git Push ke Branch `main` & `firebase-auth`:**
+5. **Verifikasi Git Push ke Branch `main` & `firebase-auth`:**
    ```bash
    git add -A
    git commit -m "docs: update project files"
