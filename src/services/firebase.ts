@@ -38,8 +38,13 @@ export const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
   '552655351129-f0tr4jm27cgb01ffduhiviihnp0tosg0.apps.googleusercontent.com';
 
+/**
+ * OAuth 2.0 Android Client ID (`client_type: 1`) dari `google-services.json` proyek `apps-hybrid`
+ * yang terikat dengan package `com.binus.happylearn` dan SHA-1 keystore APK.
+ */
 export const GOOGLE_ANDROID_CLIENT_ID =
-  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID;
+  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
+  '552655351129-r17mi6qcjr9f5tm0t6urf3pncs4ek0s3.apps.googleusercontent.com';
 
 /**
  * Singleton pattern: mencegah error `Firebase App named '[DEFAULT]' already exists`

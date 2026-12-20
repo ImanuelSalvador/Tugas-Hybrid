@@ -9,12 +9,10 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
 import InputField from '../components/InputField';
 import Logo from '../components/Logo';
 import Icon from '../components/Icon';
-import { GOOGLE_WEB_CLIENT_ID, GOOGLE_ANDROID_CLIENT_ID } from '../services/firebase';
+import { GOOGLE_WEB_CLIENT_ID } from '../services/firebase';
 import {
   loginWithEmailPassword,
   registerWithEmailVerification,
@@ -23,15 +21,25 @@ import {
   mapAuthErrorMessage,
 } from '../services/authService';
 
-// PENTING (Non-obvious): Wajib dipanggil di root layar OAuth pada platform Web/mobile
-// agar Expo WebBrowser menutup jendela redirect OAuth dan mengembalikan hasil token ke aplikasi.
-WebBrowser.maybeCompleteAuthSession();
+/**
+ * Mengambil modul native `@react-native-google-signin/google-signin` hanya pada Android/iOS
+ * agar bundler Expo Web tidak gagal saat memuat modul Google Play Services.
+ */
+function getNativeGoogleSignIn() {
+  if (Platform.OS === 'web') return null;
+  try {
+    return require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Layar Autentikasi (Login & Registrasi Mahasiswa).
  * Mendukung dua jalur utama:
  * 1. Email & Password (dengan pengiriman otomatis email verifikasi saat registrasi).
- * 2. Google Sign-In lintas platform (Popup di Web, expo-auth-session ID Token di Android/iOS).
+ * 2. Google Sign-In native (`@react-native-google-signin/google-signin` di Android/iOS tanpa error redirect URI,
+ *    serta Popup `signInWithPopup` di Expo Web).
  */
 export default function LoginScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -45,35 +53,16 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [show, setShow] = useState(false);
 
-  // Menginisialisasi permintaan Google OpenID Connect (OIDC) guna memperoleh `id_token`.
-  // Baik Web maupun Android memakai `GOOGLE_WEB_CLIENT_ID` agar token kompatibel dengan Firebase Auth.
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    webClientId: GOOGLE_WEB_CLIENT_ID,
-    androidClientId: GOOGLE_ANDROID_CLIENT_ID,
-  });
-
-  // Listener respons asynchronous setelah pengguna selesai berinteraksi di browser Google OAuth (Native).
+  // Konfigurasi Google Play Services Credential Manager / OAuth 2.0 menggunakan Web Client ID (`client_type: 3`)
+  // agar Google menerbitkan `idToken` yang valid untuk `GoogleAuthProvider.credential()` di Firebase Auth.
   useEffect(() => {
-    if (response?.type === 'success') {
-      const idToken = response.params?.id_token;
-      if (!idToken) {
-        setErr('Token Google Sign-In tidak ditemukan.');
-        setGoogleLoading(false);
-        return;
-      }
-      setGoogleLoading(true);
-      setErr('');
-      signInWithGoogleIdToken(idToken)
-        .catch((e) => setErr(mapAuthErrorMessage(e)))
-        .finally(() => setGoogleLoading(false));
-    } else if (response?.type === 'error') {
-      setErr('Login Google dibatalkan atau gagal: ' + (response.error?.message || 'OAuth error'));
-      setGoogleLoading(false);
-    } else if (response?.type === 'dismiss') {
-      // Pengguna menutup popup/tab OAuth sebelum menyelesaikan login -> matikan spinner.
-      setGoogleLoading(false);
+    const gsi = getNativeGoogleSignIn();
+    if (gsi?.GoogleSignin) {
+      gsi.GoogleSignin.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+      });
     }
-  }, [response]);
+  }, []);
 
   /** Validasi input lokal sebelum mengirim permintaan Login atau Registrasi ke server Firebase Auth. */
   async function submitAuth() {
@@ -118,9 +107,9 @@ export default function LoginScreen() {
 
   /**
    * Menangani tombol "Masuk dengan Google Account" secara adaptif sesuai platform runtime:
-   * - Di browser Web (`Platform.OS === 'web'`): langsung memicu popup resmi Firebase (`signInWithGoogleWebPopup`)
-   *   supaya tidak terhalang isu redirect URI Expo Web.
-   * - Di Android/iOS: memanggil `promptAsync()` dari `expo-auth-session` untuk membuka Custom Tab / Chrome OAuth.
+   * - Di browser Web (`Platform.OS === 'web'`): popup resmi Firebase (`signInWithGoogleWebPopup`).
+   * - Di Android/iOS: dialog native Google Play Services (`@react-native-google-signin/google-signin`)
+   *   memakai Android OAuth client + SHA-1 dari `google-services.json` sehingga bebas error redirect URI / access blocked.
    */
   async function handleGoogleLogin() {
     setErr('');
@@ -136,15 +125,42 @@ export default function LoginScreen() {
       }
       return;
     }
-    if (!request) {
-      setErr('Konfigurasi Google OAuth sedang dimuat. Silakan coba sesaat lagi.');
+
+    const gsi = getNativeGoogleSignIn();
+    if (!gsi?.GoogleSignin) {
+      setErr('Google Sign-In native tidak tersedia di perangkat ini.');
       return;
     }
+
     setGoogleLoading(true);
     try {
-      await promptAsync();
+      await gsi.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      // Logout sesi Google SDK sementara agar pemilih akun Google selalu muncul saat login ulang.
+      await gsi.GoogleSignin.signOut().catch(() => undefined);
+      const result = await gsi.GoogleSignin.signIn();
+      if (result.type === 'cancelled') {
+        return;
+      }
+      const idToken = result.data?.idToken;
+      if (!idToken) {
+        setErr('ID Token Google tidak diterima. Pastikan Google Play Services aktif.');
+        return;
+      }
+      await signInWithGoogleIdToken(idToken);
     } catch (e) {
+      const errObj = e as { code?: string; message?: string };
+      if (errObj?.code === gsi.statusCodes.SIGN_IN_CANCELLED) {
+        return;
+      }
+      if (errObj?.code === gsi.statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        setErr('Google Play Services tidak tersedia atau perlu diperbarui di HP Anda.');
+        return;
+      }
+      if (errObj?.code === gsi.statusCodes.IN_PROGRESS) {
+        return;
+      }
       setErr(mapAuthErrorMessage(e));
+    } finally {
       setGoogleLoading(false);
     }
   }
@@ -291,9 +307,9 @@ export default function LoginScreen() {
 
           <TouchableOpacity
             onPress={handleGoogleLogin}
-            disabled={!request || googleLoading || loading}
+            disabled={googleLoading || loading}
             activeOpacity={0.85}
-            style={[s.btnGoogle, (!request || googleLoading) && { opacity: 0.7 }]}
+            style={[s.btnGoogle, (googleLoading || loading) && { opacity: 0.7 }]}
           >
             {googleLoading ? (
               <ActivityIndicator color="#1c1917" size="small" />

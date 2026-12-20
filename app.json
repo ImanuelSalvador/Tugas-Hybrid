@@ -29,7 +29,8 @@
     },
     "plugins": [
       "expo-web-browser",
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-google-signin/google-signin"
     ]
   }
 }
