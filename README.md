@@ -28,6 +28,14 @@
 
 ---
 
+## Download APK Android (Siap Install)
+
+- **Langsung dari GitHub (Direct Raw Download):** https://github.com/ImanuelSalvador/Tugas-Hybrid/raw/main/releases/HappyLearn-v1.0.0-release.apk
+- **Lokasi File di Repositori:** [`releases/HappyLearn-v1.0.0-release.apk`](releases/HappyLearn-v1.0.0-release.apk) (`44.1 MB`, signed release APK untuk `arm64-v8a` & `x86_64`)
+- **Tautan Alternatif (Google Drive):** https://drive.google.com/file/d/16q3meAHqdIWXS47lvNHB6Dj63nMvTVZC/view
+
+---
+
 ## Video Demo Integrasi (Google Drive)
 
 Rekaman langkah integrasi lengkap (dari instalasi SDK Firebase, pengambilan `firebaseConfig` & Web Client ID, implementasi kode + `firestore.rules`, pemeriksaan `tsc`, hingga pengujian langsung Verifikasi Email & Google Sign-In serta audit Firebase Console) tersedia pada tautan berikut:
